@@ -83,3 +83,24 @@ pointer mm_malloc(size_t len){
 	release_lock(&vk_lock);
 	return start;
 }
+
+void mm_free(pointer address){
+	while(grab_lock(&vk_lock)) ;
+	struct vblock *p = NULL, *t = vk_inuse;
+	while(t != NULL && t->start != address){
+		p = t;
+		t = t->next;
+	}
+	if(t == NULL){
+		debug_printf("FREE: 0x%x doesnt exist in the list\n", address);
+		release_lock(&vk_lock);
+		return;
+	}
+	if(p == NULL){
+		vk_inuse = t->next;
+	}else{
+		p->next = t->next;
+	}
+	mm_add_free(t);
+	release_lock(&vk_lock);
+}

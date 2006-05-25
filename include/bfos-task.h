@@ -36,3 +36,5 @@ typedef struct process_s {
 	lock lock; // lock to prevent conflicting changes
 	struct cap_table *caps;
 } process_t;
+
+bool task_init(void);

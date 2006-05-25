@@ -9,3 +9,4 @@ bool mm_init(void);
 bool mm_virt_init(void);
 pointer mm_valloc(size_t len); // whole pages
 pointer mm_malloc(size_t len); // (not whole pages)
+void mm_free(pointer address); // (from mm_malloc)

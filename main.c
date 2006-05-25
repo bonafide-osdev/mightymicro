@@ -19,5 +19,11 @@ int main(void){
 		return -1;
 	}
 	debug_printf("OK\n");
+	debug_printf("Starting Tasking ... ");
+	if(!task_init()){
+		debug_printf("FAILED\n");
+		return -1;
+	}
+	debug_printf("OK\n");
 	return 0;
 }
