@@ -1,0 +1,27 @@
+//              ---- bfos-system.h ----
+// this source code (making up part the MM kernel)
+// is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// this code is covered by the BGL (BFOS Global License)
+
+bool system_init(void);
+
+typedef struct cpu_s {
+	thread_t *running; // which thread is running ?
+} cpu_t;
+
+typedef struct system_s {
+	process_t **process; // the entire process list
+	size_t process_c; // how many processes are there
+	lock process_l; // lock the process tree
+	cpu_t **cpu; // system processes
+	size_t cpu_c; // how many cpu's
+	size_t mem_size; // how much memory do we have ?
+	pointer k_virt_start; // where does the kernel's virtual memory start ?
+	pointer k_virt_stop; // where does it end ?
+	pointer u_virt_start; // where does the users virtual memory start ?
+	pointer u_virt_stop; // where does it end ?
+	arch_system_t arch; // architecture specific stuff
+} system_t;
+
+
+extern system_t system;
