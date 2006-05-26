@@ -3,7 +3,7 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-bool system_init(void);
+__C bool system_init(void);
 
 typedef struct cpu_s {
 	thread_t *running; // which thread is running ?
@@ -12,7 +12,7 @@ typedef struct cpu_s {
 typedef struct system_s {
 	process_t **process; // the entire process list
 	size_t process_c; // how many processes are there
-	lock process_l; // lock the process tree
+	lock_t process_l; // lock the process tree
 	cpu_t **cpu; // system processes
 	size_t cpu_c; // how many cpu's
 	size_t mem_size; // how much memory do we have ?

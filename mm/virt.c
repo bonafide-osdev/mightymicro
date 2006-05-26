@@ -25,7 +25,7 @@ static void add_vkinuse(struct vblock *t){
 	vk_inuse = t;
 }
 
-static lock vk_lock;
+static lock_t vk_lock;
 
 bool mm_virt_init(void) {
 	vk_ptr = system.k_virt_start;

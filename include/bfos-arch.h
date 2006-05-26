@@ -14,4 +14,4 @@ typedef struct arch_thread_s {
 } arch_thread_t;
 
 
-bool arch_system_init(void);
+__C bool arch_system_init(void);

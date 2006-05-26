@@ -18,7 +18,7 @@ typedef struct thread_s {
 	struct thread * next;
 	struct thread * prev;
 		
-	lock lock;
+	lock_t lock;
 
 	arch_thread_t arch;
 } thread_t;
@@ -33,8 +33,8 @@ typedef struct process_s {
 	struct thread **thread; // my threads
 	pointer vmc_page; // page which contains the virtual memory usage map
 	bool kernel; // is it kernel-level(true) or user-level(false) 
-	lock lock; // lock to prevent conflicting changes
+	lock_t lock; // lock to prevent conflicting changes
 	struct cap_table *caps;
 } process_t;
 
-bool task_init(void);
+__C bool task_init(void);

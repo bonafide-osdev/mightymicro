@@ -13,9 +13,11 @@ typedef __INT16_TYPE__ s16;
 typedef __INT32_TYPE__ s32;
 typedef __INT64_TYPE__ s64;
 
+#ifndef __cplusplus
 typedef _Bool bool;
 #define true ((bool) 1)
 #define false ((bool) 0)
+#endif
 
 typedef u32 pointer;
 //#define NULL ((pointer) 0)

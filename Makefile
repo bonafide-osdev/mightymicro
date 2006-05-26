@@ -3,21 +3,33 @@
 # program. GPREFIX is the prefix of the compiler for that machine
 C_CODE = main.c system.c arch/main.c cap/main.c ip/main.c mm/main.c mm/virt.c \
 	task/main.c
-CLEAN = mm-linux
+# Tests, each a program of its own
+TEST_CODE = mm/test.cc
+MM_TEST_OBJS = mm/main.o mm/virt.o mm/test.o
+PROGRAMS = mm-linux mm-test
+CLEAN = $(PROGRAMS) $(TEST_CODE:.cc=.o) $(TEST_CODE:.cc=.deps)
 
-all: mm-linux
+all: $(PROGRAMS)
 
-INSTALL_BINS = mm-linux
+INSTALL_BINS = $(PROGRAMS)
 INSTALL_LIBS =
 INSTALL_HEADERS =
 
 CFLAGS += -Iinclude -m32
+CXXFLAGS += -Iinclude -m32
 
 include $(BUILD_HELPERS)/Makefile.common
 
-# (it uses the C library)
+# (it uses the C library, and the tests the C++ one)
 CFLAGS := $(filter-out -ffreestanding -nostdinc -nostdlib,$(CFLAGS)) -D_GNU_SOURCE
+CXXFLAGS := $(filter-out -ffreestanding -nostdinc -nostdlib -fno-rtti -fno-exceptions,$(CXXFLAGS)) \
+	-D_GNU_SOURCE
+-include $(TEST_CODE:.cc=.deps)
 
 mm-linux: $(ALL_OBJS)
 	@echo Linking $(@)...
 	$(Q)$(GCC) -m32 -no-pie -o $(@) $(OBJECTS) -lpthread
+
+mm-test: $(MM_TEST_OBJS)
+	@echo Linking $(@)...
+	$(Q)$(GPP) -m32 -no-pie -o $(@) $(MM_TEST_OBJS) -lpthread

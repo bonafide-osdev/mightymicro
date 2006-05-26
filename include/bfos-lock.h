@@ -3,17 +3,17 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-// Declare it as lock foo = initial_lock
+// Declare it as lock_t foo = initial_lock
 
 #include <semaphore.h>
 
 typedef struct {
 	bool is_inited; // (static ones start as 0, and are set up when first used)
 	sem_t sem; // 1 when it's free
-} lock;
+} lock_t;
 
 // grab_lock(&foo): 0 if we have it now
-static inline int grab_lock(lock *l) {
+static inline int grab_lock(lock_t *l) {
 	if (!l->is_inited) {
 		l->is_inited = true;
 		return sem_init(&l->sem, false, 0);
@@ -22,7 +22,7 @@ static inline int grab_lock(lock *l) {
 }
 
 // release_lock(&foo)
-static inline int release_lock(lock *l) {
+static inline int release_lock(lock_t *l) {
 	if (!l->is_inited) {
 		l->is_inited = true;
 		return sem_init(&l->sem, false, 1);
