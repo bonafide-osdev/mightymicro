@@ -2,7 +2,7 @@
 # is in arch: so far that's Linux, where the kernel is an ordinary (32-bit)
 # program. GPREFIX is the prefix of the compiler for that machine
 C_CODE = main.c system.c arch/main.c cap/main.c ip/main.c mm/main.c mm/virt.c \
-	task/main.c
+	task/main.c task/queue.c
 # Tests, each a program of its own
 TEST_CODE = mm/test.cc
 MM_TEST_OBJS = mm/main.o mm/virt.o mm/test.o

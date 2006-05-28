@@ -7,7 +7,7 @@ typedef struct thread_s {
 	// Thread information
 	bool empty;
 	bool paused;
-	struct process * process; // what process i belong to
+	struct process_s * process; // what process i belong to
 
 	// The number of times this thread has run
 	int times_scheduled;
@@ -15,8 +15,8 @@ typedef struct thread_s {
 	time_t sleep_till;
 
 	// The thread's place in whatever queue it's waiting on.
-	struct thread * next;
-	struct thread * prev;
+	struct thread_s * next;
+	struct thread_s * prev;
 		
 	lock_t lock;
 
@@ -30,7 +30,7 @@ enum proc_priority {
 typedef struct process_s {
 	enum proc_priority priority; // my priority
 	size_t rtc; // how many threads do i have ?
-	struct thread **thread; // my threads
+	thread_t **thread; // my threads
 	pointer vmc_page; // page which contains the virtual memory usage map
 	bool kernel; // is it kernel-level(true) or user-level(false) 
 	lock_t lock; // lock to prevent conflicting changes
@@ -38,3 +38,13 @@ typedef struct process_s {
 } process_t;
 
 __C bool task_init(void);
+
+__C bool queues_init(void);
+
+__C bool enqueue_thread(thread_t *t, enum proc_priority pir);
+
+__C thread_t *find_runnable(void);
+
+__C void queue_remove_thread(thread_t *t);
+
+__C void sched_tick(void);

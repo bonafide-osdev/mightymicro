@@ -8,5 +8,5 @@
 bool task_init(void){
 	system.process = NULL;
 	system.process_c = 0;
-	return true;
+	return queues_init() && arch_task_init();
 }

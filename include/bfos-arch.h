@@ -15,3 +15,7 @@ typedef struct arch_thread_s {
 
 
 __C bool arch_system_init(void);
+
+__C bool arch_task_init(void);
+
+static inline time_t get_time(void){ return 0; }

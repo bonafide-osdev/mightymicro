@@ -40,3 +40,7 @@ bool arch_system_init(void){
 	// time
 	return true;
 }
+
+bool arch_task_init(void){
+	return true;
+}
