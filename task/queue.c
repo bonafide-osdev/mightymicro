@@ -8,15 +8,16 @@
 static queue_t thread_q;
 static queue_t sleep_q;
 
+// It should be possible to make a lock-free implementation,
+// but never mind for the moment.
+static lock_t queue_lock;
+
 bool queues_init(void){
+	init_lock(&queue_lock);
 	thread_q.heap = 0;
 	sleep_q.heap = 0;
 	return true;
 }
-
-// It should be possible to make a lock-free implementation,
-// but never mind for the moment.
-static lock_t queue_lock;
 
 //
 // We represent a queue as a min-heap. This is a binary tree

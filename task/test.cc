@@ -133,6 +133,8 @@ static test_result do_lots_of_scheduling(int total, int count) {
 int main() {
 	print_banner("thread queues");
 	
+	test("Initialising queues", queues_init());
+	
 	test("Scheduling 10,000 threads with 1 thread in the queue at a time",
 		do_lots_of_scheduling(10000, 1));
 	test("Scheduling 10,000 threads with 10 threads in the queue at a time",

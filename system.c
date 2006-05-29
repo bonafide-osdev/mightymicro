@@ -10,7 +10,7 @@ system_t system;
 bool system_init(void){
 	system.process = NULL;
 	system.process_c = 0;
-	release_lock(&system.process_l);
+	init_lock(&system.process_l);
 	system.cpu = NULL;
 	system.cpu_c = 0;
 	system.mem_size = 0;

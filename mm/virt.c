@@ -29,7 +29,7 @@ static lock_t vk_lock;
 
 bool mm_virt_init(void) {
 	vk_ptr = system.k_virt_start;
-	release_lock(&vk_lock);
+	init_lock(&vk_lock);
 	return true;
 }
 
