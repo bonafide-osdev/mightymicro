@@ -12,10 +12,16 @@ static queue_t sleep_q;
 // but never mind for the moment.
 static lock_t queue_lock;
 
+static void lock_queues(void) {
+	while(grab_lock(&queue_lock));
+}
+
+static void unlock_queues(void) {
+	release_lock(&queue_lock);
+}
+
 bool queues_init(void){
 	init_lock(&queue_lock);
-	thread_q.heap = 0;
-	sleep_q.heap = 0;
 	return true;
 }
 
@@ -94,7 +100,7 @@ static queue_entry_t * merge_heaps(queue_entry_t * q1, queue_entry_t * q2)
 
 thread_t * remove_thread(queue_t * from)
 {
-	while(grab_lock(&queue_lock));
+	lock_queues();
 	
 	// Find the minimum of the heap.
 	queue_entry_t * result = from->heap;
@@ -109,21 +115,21 @@ thread_t * remove_thread(queue_t * from)
 	} else
 		from->heap = 0;
 	
-	release_lock(&queue_lock);
+	unlock_queues();
 	return (thread_t *)result;
 }
 
 void add_thread_with_priority_and_id(thread_t * thread, queue_t * to,
 	union queue_priority priority)
 {
-	while(grab_lock(&queue_lock));
+	lock_queues();
 	
 	// Our thread is already a single-element heap,
 	// so merge it with the queue.
 	thread->entry.priority = priority;
 	
 	to->heap = merge_heaps(to->heap, &thread->entry);
-	release_lock(&queue_lock);
+	unlock_queues();
 }
 
 void add_thread_with_priority(thread_t * thread, queue_t * to,
