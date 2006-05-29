@@ -2,3 +2,4 @@
 *.deps
 /mm-linux
 /mm-test
+/task-test

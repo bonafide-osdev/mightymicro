@@ -7,18 +7,20 @@ enum proc_priority {
 	finished_yesterday, finished_now, finished_soon, finished_later, finished_next_week, finished_next_year, finished_never
 };
 
+union queue_priority {
+	struct {
+		// (the priority is in the top bits)
+		unsigned long long id : 61;
+		unsigned long long priority : 3; // enum proc_priority
+	} fields;
+	unsigned long long scalar;
+};
+
 typedef struct queue_entry_s {
 	// See queue.c.
 	struct queue_entry_s * left, * right;
 	unsigned depth;
-	union queue_priority {
-		struct {
-			// (the priority is in the top bits)
-			unsigned long long id : 61;
-			unsigned long long priority : 3; // enum proc_priority
-		} fields;
-		unsigned long long scalar;
-	} priority;
+	union queue_priority priority;
 } queue_entry_t;
 
 typedef struct {

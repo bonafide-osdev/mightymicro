@@ -82,9 +82,13 @@ thread_t * remove_thread(queue_t * from)
 	queue_entry_t * result = from->heap;
 	
 	// Take the bits we have left and turn them back into a heap.
-	if (result)
+	if (result) {
 		from->heap = merge_heaps(result->left, result->right);
-	else
+		// Turn the minimum into a single-element heap.
+		result->left = 0;
+		result->right = 0;
+		result->depth = 1;
+	} else
 		from->heap = 0;
 	
 	release_lock(&queue_lock);
@@ -96,11 +100,8 @@ void add_thread_with_priority_and_id(thread_t * thread, queue_t * to,
 {
 	while(grab_lock(&queue_lock));
 	
-	// Pretend that our thread is a single-element heap,
-	// and then merge it with the queue.
-	thread->entry.depth = 1;
-	thread->entry.left = 0;
-	thread->entry.right = 0;
+	// Our thread is already a single-element heap,
+	// so merge it with the queue.
 	thread->entry.priority = priority;
 	
 	to->heap = merge_heaps(to->heap, &thread->entry);

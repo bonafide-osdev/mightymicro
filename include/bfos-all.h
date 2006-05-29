@@ -3,6 +3,9 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
+#ifndef all_h
+#define all_h
+
 #include "bfos-cplusplus.h"
 
 #include "bfos-types.h"
@@ -26,3 +29,5 @@
 #include "bfos-ip.h"
 
 #include "bfos-system.h"
+
+#endif

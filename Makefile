@@ -4,9 +4,10 @@
 C_CODE = main.c system.c arch/main.c cap/main.c ip/main.c mm/main.c mm/virt.c \
 	task/main.c task/queue.c
 # Tests, each a program of its own
-TEST_CODE = mm/test.cc
+TEST_CODE = mm/test.cc task/test.cc
 MM_TEST_OBJS = mm/main.o mm/virt.o mm/test.o
-PROGRAMS = mm-linux mm-test
+TASK_TEST_OBJS = task/queue.o task/test.o
+PROGRAMS = mm-linux mm-test task-test
 CLEAN = $(PROGRAMS) $(TEST_CODE:.cc=.o) $(TEST_CODE:.cc=.deps)
 
 all: $(PROGRAMS)
@@ -33,3 +34,7 @@ mm-linux: $(ALL_OBJS)
 mm-test: $(MM_TEST_OBJS)
 	@echo Linking $(@)...
 	$(Q)$(GPP) -m32 -no-pie -o $(@) $(MM_TEST_OBJS) -lpthread
+
+task-test: $(TASK_TEST_OBJS)
+	@echo Linking $(@)...
+	$(Q)$(GPP) -m32 -no-pie -o $(@) $(TASK_TEST_OBJS) -lpthread
