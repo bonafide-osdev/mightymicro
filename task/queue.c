@@ -40,7 +40,7 @@ static lock_t queue_lock;
 //
 
 // This is the ID.
-static unsigned long long queue_id;
+static atomic_t queue_id;
 
 #define min(a, b, compare) ((a compare) < (b compare) ? (a) : (b))
 #define max(a, b, compare) ((a compare) >= (b compare) ? (a) : (b))
@@ -110,9 +110,7 @@ void add_thread_with_priority_and_id(thread_t * thread, queue_t * to,
 void add_thread_with_priority(thread_t * thread, queue_t * to,
 	enum proc_priority priority)
 {
-	while(grab_lock(&queue_lock));
-	unsigned long long id = queue_id++;
-	release_lock(&queue_lock);
+	unsigned id = atomic_add_old(&queue_id, 1);
 
 	union queue_priority p;
 	p.fields.priority = priority;
