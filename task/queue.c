@@ -5,94 +5,144 @@
 
 #include "bfos-all.h"
 
-static thread_t *thread_q[finished_never + 1];
-static thread_t *sleep_q;
+static queue_t thread_q;
+static queue_t sleep_q;
 
 bool queues_init(void){
-	int i;
-	for(i = 0; i <= finished_never; i++){
-		thread_q[i] = NULL;
-	}
-	sleep_q = NULL;
+	thread_q.heap = 0;
+	sleep_q.heap = 0;
 	return true;
 }
 
-bool enqueue_thread(thread_t *t, enum proc_priority pir){
-	thread_t *n = thread_q[pir];
-	if(n == NULL){
-		thread_q[pir] = t;
-		t->next = NULL;
-		t->prev = NULL;
-	}else{
-		while(n->next != NULL) n = n->next;
-		n->next = t;
-		t->prev = n;
-		t->next = NULL;
-	}
-	return true;
+// It should be possible to make a lock-free implementation,
+// but never mind for the moment.
+static lock_t queue_lock;
+
+//
+// We represent a queue as a min-heap. This is a binary tree
+// where the priority of the parent is less (i.e. higher priority)
+// than either of the children. (So the highest-priority thread
+// will always be at the top of the heap.)
+//
+// The priority is a 64-bit value. The top 3 bits are the
+// enum proc_priority, and the bottom 61 bits are an ID which
+// we increment for every queue operation.
+// The result is that of two threads with the same
+// enum proc_priority, the one that was added to the queue earlier
+// will be chosen first.
+//
+// In each node we keep the depth of that part of the tree.
+// We keep as an invariant that 0 <= depth(right) - depth(left) <= 1.
+// This should keep the heap fairly balanced.
+//
+// The nodes of the min-heap are stored in the threads, and the
+// queue_t itself is a pointer to a thread.
+//
+
+// This is the ID.
+static unsigned long long queue_id;
+
+#define min(a, b, compare) ((a compare) < (b compare) ? (a) : (b))
+#define max(a, b, compare) ((a compare) >= (b compare) ? (a) : (b))
+
+// Return the depth of a heap, which might be NULL.
+static unsigned depth(queue_entry_t * q) {
+	if (q) return q->depth;
+	else return 0;
 }
 
-thread_t *find_runnable(void){
-	int i = 0;
-	thread_t *t;
-	while(i <= finished_never && thread_q[i] == NULL) i++;
-	if(i > finished_never){
-		debug_printf("NONE, nothing is runnable\n");
-		return NULL;
-	}else{
-		t = thread_q[i];
-		thread_q[i] = thread_q[i]->next;
-		if (thread_q[i]) thread_q[i]->prev = NULL;
-	}
-	return t;
+// Merge two heaps into one.
+static queue_entry_t * merge_heaps(queue_entry_t * q1, queue_entry_t * q2)
+{
+	if (!q1)
+		return q2;
+	else if (!q2)
+		return q1;
+		
+	// The top of the new heap must be the minimum of the top of q1 and q2.
+	// If we choose the top of e.g. q1, we'll be left with two separate
+	// heaps q1->left and q1->right, which we'll need to merge.
+	queue_entry_t * min_node = min(q1, q2, ->priority.scalar);
+	queue_entry_t * max_node = max(q1, q2, ->priority.scalar);
+	// The new left and right nodes of min_node.
+	min_node->left = merge_heaps(min_node->left, min_node->right);
+	min_node->right = max_node;
+	min_node->depth = max(depth(min_node->left), depth(min_node->right),) + 1;
+	
+	// FIXME: need to balance the heap if necessary.
+	
+	return min_node;
 }
 
-void queue_remove_thread(thread_t *t){
-	int i;
-	if(t->prev != NULL){
-		t->prev->next = t->next;
-	}else{
-		// It's the first of its queue, if it's on one
-		for(i = 0; i <= finished_never && thread_q[i] != t; i++) ;
-		if(i > finished_never) return;
-		thread_q[i] = t->next;
-	}
-	if(t->next != NULL) t->next->prev = t->prev;
-	t->next = NULL;
-	t->prev = NULL;
+thread_t * remove_thread(queue_t * from)
+{
+	while(grab_lock(&queue_lock));
+	
+	// Find the minimum of the heap.
+	queue_entry_t * result = from->heap;
+	
+	// Take the bits we have left and turn them back into a heap.
+	if (result)
+		from->heap = merge_heaps(result->left, result->right);
+	else
+		from->heap = 0;
+	
+	release_lock(&queue_lock);
+	return (thread_t *)result;
+}
+
+void add_thread_with_priority_and_id(thread_t * thread, queue_t * to,
+	union queue_priority priority)
+{
+	while(grab_lock(&queue_lock));
+	
+	// Pretend that our thread is a single-element heap,
+	// and then merge it with the queue.
+	thread->entry.depth = 1;
+	thread->entry.left = 0;
+	thread->entry.right = 0;
+	thread->entry.priority = priority;
+	
+	to->heap = merge_heaps(to->heap, &thread->entry);
+	release_lock(&queue_lock);
+}
+
+void add_thread_with_priority(thread_t * thread, queue_t * to,
+	enum proc_priority priority)
+{
+	while(grab_lock(&queue_lock));
+	unsigned long long id = queue_id++;
+	release_lock(&queue_lock);
+
+	union queue_priority p;
+	p.fields.priority = priority;
+	p.fields.id = id;
+	add_thread_with_priority_and_id(thread, to, p);
+}
+
+void add_thread(thread_t * thread, queue_t * to)
+{
+	add_thread_with_priority(thread, to, thread->process->priority);
+}
+
+void sleep_thread(thread_t * thread, unsigned long long time)
+{
+	union queue_priority priority;
+	priority.scalar = time;
+	add_thread_with_priority_and_id(thread, &sleep_q, priority);
 }
 
 void sched_tick(void){ // one tick goes by
 	// Wake up any sleeping threads which need waking up.
-	// We do this by picking threads off the sleep_q,
-	// and either waking them or leaving them on the sleep_q,
-	// until we get to the end. Then sleep_q contains the
-	// threads which we didn't wake up.
 	
-	thread_t * t;
-	thread_t * n = NULL;
-	if(sleep_q == NULL){
-		return;
-	}
-	if(sleep_q->next == NULL){
-		if(sleep_q->sleep_till <= get_time()){
-			enqueue_thread(sleep_q, sleep_q->process->priority);
-			sleep_q = NULL;
-		} // else do nothing
-		return;
-	}
-	while(sleep_q != NULL){
-		t = sleep_q;
-		sleep_q = sleep_q->next;
-		if (t) {
-			if (t->sleep_till <= get_time())
-				enqueue_thread(t, t->process->priority);
-			else{
-				t->next = n;
-				n = t;
-			}
-		}
-	}
-	
-	sleep_q = n;
+	// We take things off the queue until we reach one which
+	// shouldn't be woken up yet.
+	thread_t * thread;
+	while ((thread = remove_thread(&sleep_q)) &&
+		thread->entry.priority.scalar <= (unsigned long long)get_time())
+			add_thread(thread, &thread_q);
+			
+	if (thread)
+		// This one shouldn't be woken up yet.
+		sleep_thread(thread, thread->entry.priority.scalar);
 }

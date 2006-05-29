@@ -3,7 +3,34 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
+enum proc_priority {
+	finished_yesterday, finished_now, finished_soon, finished_later, finished_next_week, finished_next_year, finished_never
+};
+
+typedef struct queue_entry_s {
+	// See queue.c.
+	struct queue_entry_s * left, * right;
+	unsigned depth;
+	union queue_priority {
+		struct {
+			// (the priority is in the top bits)
+			unsigned long long id : 61;
+			unsigned long long priority : 3; // enum proc_priority
+		} fields;
+		unsigned long long scalar;
+	} priority;
+} queue_entry_t;
+
+typedef struct {
+	queue_entry_t * heap;
+} queue_t;
+
 typedef struct thread_s {
+	// The thread's place in whatever queue it's waiting on.
+	// This must be at the front of struct thread_s,
+	// because we want to cast between thread_t and queue_entry_t.
+	queue_entry_t entry;
+		
 	// Thread information
 	bool empty;
 	bool paused;
@@ -12,20 +39,10 @@ typedef struct thread_s {
 	// The number of times this thread has run
 	int times_scheduled;
 
-	time_t sleep_till;
-
-	// The thread's place in whatever queue it's waiting on.
-	struct thread_s * next;
-	struct thread_s * prev;
-		
 	lock_t lock;
 
 	arch_thread_t arch;
 } thread_t;
-
-enum proc_priority {
-	finished_yesterday, finished_now, finished_soon, finished_later, finished_next_week, finished_next_year, finished_never
-};
 
 typedef struct process_s {
 	enum proc_priority priority; // my priority
@@ -41,10 +58,31 @@ __C bool task_init(void);
 
 __C bool queues_init(void);
 
-__C bool enqueue_thread(thread_t *t, enum proc_priority pir);
+// Remove the highest-priority thread from the queue "from" and return it.
+// If "from" is empty, return 0.
+__C thread_t * remove_thread(queue_t * from);
 
-__C thread_t *find_runnable(void);
+// Add a thread to another queue, giving it a custom queue_priority
+// (mostly used by internal task things - add_thread_with priority is for
+// giving a custom proc_priority).
+// The thread must not be on a queue already.
+__C void add_thread_with_priority_and_id(thread_t * thread, queue_t * to,
+	union queue_priority priority);
 
-__C void queue_remove_thread(thread_t *t);
+//
+// These functions are defined using the other ones:
+//
+
+// Add a thread to another queue, giving it a custom proc_priority.
+__C void add_thread_with_priority(thread_t * thread, queue_t * to,
+	enum proc_priority priority);
+
+// Add a thread to another queue. The thread must not be on a queue already.
+// The thread is added with its usual priority.
+__C void add_thread(thread_t * thread, queue_t * to);
+
+// Make a thread sleep until a certain time.
+// The thread must not be on a queue already.
+__C void sleep_thread(thread_t * thread, unsigned long long time);
 
 __C void sched_tick(void);
