@@ -19,7 +19,7 @@ union queue_priority {
 typedef struct queue_entry_s {
 	// See queue.c.
 	struct queue_entry_s * left, * right;
-	unsigned depth;
+	unsigned null_path_length;
 	union queue_priority priority;
 } queue_entry_t;
 

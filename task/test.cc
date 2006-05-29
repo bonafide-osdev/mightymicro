@@ -10,8 +10,8 @@
 
 int tries, successes, failures;
 
-static unsigned depth(queue_entry_t * q) {
-	if (q) return q->depth;
+static unsigned null_path_length(queue_entry_t * q) {
+	if (q) return q->null_path_length;
 	else return 0;
 }
 
@@ -31,11 +31,15 @@ static test_result is_valid(queue_entry_t* q, unsigned long long min) {
 	if (!sl) return sl;
 	if (!sr) return sr;
 
-	// The depth of this node must be valid.
-	if (std::max(depth(q->left), depth(q->right)) + 1 != depth(q))
-		fail("parent has depth " << depth(q) <<
-			" but children have depth " << depth(q->left) <<
-			" and " << depth(q->right));
+	// The null path length of this node must be valid.
+	if (null_path_length(q->right) + 1 != null_path_length(q))
+		fail("parent has null path length " << null_path_length(q) <<
+			" but right has null path length " << null_path_length(q->right));
+			
+	// The left node must have a longer length that the right.
+	if (null_path_length(q->left) < null_path_length(q->right))
+		fail("left has null path length " << null_path_length(q->left) <<
+			" but right has null path length " << null_path_length(q->right));
 			
 	return true;
 }
@@ -50,7 +54,7 @@ static thread_t * new_thread() {
 	thread_t * t = new thread_t;
 	t->entry.left = 0;
 	t->entry.right = 0;
-	t->entry.depth = 1;
+	t->entry.null_path_length = 1;
 	threads_allocated.push_back(t);
 	return t;
 }

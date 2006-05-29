@@ -20,10 +20,20 @@ bool queues_init(void){
 }
 
 //
-// We represent a queue as a min-heap. This is a binary tree
-// where the priority of the parent is less (i.e. higher priority)
-// than either of the children. (So the highest-priority thread
-// will always be at the top of the heap.)
+// We represent a queue as a leftist heap. This is a tree
+// where:
+// * The children of a leftist heap are leftist heaps too.
+// * The priority of the parent is less (i.e. higher priority)
+//   than either of the children. So the highest-priority thread
+//   will be at the top of the heap.
+// * The null path length of the left node is at least the
+//   null path length of the right node, where the null path length
+//   is the smallest depth which has a NULL node.
+//   The idea is that the null path length of the right node
+//   will be O(log n).
+//
+// See http://www.brpreiss.com/books/opus4/html/page362.html,
+// which explains the merging algorithm.
 //
 // The priority is a 64-bit value. The top 3 bits are the
 // enum proc_priority, and the bottom 61 bits are an ID which
@@ -31,10 +41,6 @@ bool queues_init(void){
 // The result is that of two threads with the same
 // enum proc_priority, the one that was added to the queue earlier
 // will be chosen first.
-//
-// In each node we keep the depth of that part of the tree.
-// We keep as an invariant that 0 <= depth(right) - depth(left) <= 1.
-// This should keep the heap fairly balanced.
 //
 // The nodes of the min-heap are stored in the threads, and the
 // queue_t itself is a pointer to a thread.
@@ -46,31 +52,42 @@ static atomic_t queue_id;
 #define min(a, b, compare) ((a compare) < (b compare) ? (a) : (b))
 #define max(a, b, compare) ((a compare) >= (b compare) ? (a) : (b))
 
-// Return the depth of a heap, which might be NULL.
-static unsigned depth(queue_entry_t * q) {
-	if (q) return q->depth;
+// Return the null path length of a heap, which might be NULL.
+static unsigned null_path_length(queue_entry_t * q) {
+	if (q) return q->null_path_length;
 	else return 0;
 }
 
 // Merge two heaps into one.
 static queue_entry_t * merge_heaps(queue_entry_t * q1, queue_entry_t * q2)
 {
+	// See http://www.brpreiss.com/books/opus4/html/page362.html.
+	
 	if (!q1)
 		return q2;
 	else if (!q2)
 		return q1;
 		
-	// The top of the new heap must be the minimum of the top of q1 and q2.
-	// If we choose the top of e.g. q1, we'll be left with two separate
-	// heaps q1->left and q1->right, which we'll need to merge.
+	// Find out which heap has a numerically smaller
+	// (i.e. higher) priority.
 	queue_entry_t * min_node = min(q1, q2, ->priority.scalar);
 	queue_entry_t * max_node = max(q1, q2, ->priority.scalar);
-	// The new left and right nodes of min_node.
-	min_node->left = merge_heaps(min_node->left, min_node->right);
-	min_node->right = max_node;
-	min_node->depth = max(depth(min_node->left), depth(min_node->right),) + 1;
 	
-	// FIXME: need to balance the heap if necessary.
+	// We merge the bigger heap with the right child of the smaller heap.
+	min_node->right = merge_heaps(min_node->right, max_node);
+	
+	// min_node->left and min_node->right will now be leftist,
+	// but min_node->right might be deeper than min_node->left,
+	// so min_node might not be leftist. We fix that here,
+	// by maybe swapping them.
+	if (null_path_length(min_node->left) < null_path_length(min_node->right)) {
+		queue_entry_t * temp = min_node->left;
+		min_node->left = min_node->right;
+		min_node->right = temp;
+	}
+	
+	// Now we have to update the null path length.
+	min_node->null_path_length = null_path_length(min_node->right) + 1;
 	
 	return min_node;
 }
@@ -88,7 +105,7 @@ thread_t * remove_thread(queue_t * from)
 		// Turn the minimum into a single-element heap.
 		result->left = 0;
 		result->right = 0;
-		result->depth = 1;
+		result->null_path_length = 1;
 	} else
 		from->heap = 0;
 	
