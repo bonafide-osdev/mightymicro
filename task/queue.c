@@ -41,8 +41,8 @@ bool queues_init(void){
 // See http://www.brpreiss.com/books/opus4/html/page362.html,
 // which explains the merging algorithm.
 //
-// The priority is a 64-bit value. The top 3 bits are the
-// enum proc_priority, and the bottom 61 bits are an ID which
+// The priority is a 64-bit value. The top half is the
+// priority, and the bottom half are an ID which
 // we increment for every queue operation.
 // The result is that of two threads with the same
 // enum proc_priority, the one that was added to the queue earlier
@@ -81,6 +81,10 @@ static queue_entry_t * merge_heaps(queue_entry_t * q1, queue_entry_t * q2)
 	
 	// We merge the bigger heap with the right child of the smaller heap.
 	min_node->right = merge_heaps(min_node->right, max_node);
+	if (min_node->right) {
+		min_node->right->parent = min_node;
+		min_node->right->queue = 0;
+	}
 	
 	// min_node->left and min_node->right will now be leftist,
 	// but min_node->right might be deeper than min_node->left,
@@ -91,14 +95,14 @@ static queue_entry_t * merge_heaps(queue_entry_t * q1, queue_entry_t * q2)
 		min_node->left = min_node->right;
 		min_node->right = temp;
 	}
-	
+
 	// Now we have to update the null path length.
 	min_node->null_path_length = null_path_length(min_node->right) + 1;
 	
 	return min_node;
 }
 
-thread_t * remove_thread(queue_t * from)
+thread_t * pick_thread(queue_t * from)
 {
 	lock_queues();
 	
@@ -108,9 +112,15 @@ thread_t * remove_thread(queue_t * from)
 	// Take the bits we have left and turn them back into a heap.
 	if (result) {
 		from->heap = merge_heaps(result->left, result->right);
+		if (from->heap) {
+			from->heap->parent = 0;
+			from->heap->queue = from;
+		}
 		// Turn the minimum into a single-element heap.
 		result->left = 0;
 		result->right = 0;
+		result->parent = 0;
+		result->queue = 0;
 		result->null_path_length = 1;
 	} else
 		from->heap = 0;
@@ -119,28 +129,30 @@ thread_t * remove_thread(queue_t * from)
 	return (thread_t *)result;
 }
 
-void add_thread_with_priority_and_id(thread_t * thread, queue_t * to,
-	union queue_priority priority)
+// Add a thread, using thread->entry.priority as the priority.
+void primitive_add_thread(thread_t * thread, queue_t * to)
 {
 	lock_queues();
 	
 	// Our thread is already a single-element heap,
 	// so merge it with the queue.
-	thread->entry.priority = priority;
 	
 	to->heap = merge_heaps(to->heap, &thread->entry);
+	if (to->heap) {
+		to->heap->parent = 0;
+		to->heap->queue = to;
+	}
 	unlock_queues();
 }
 
 void add_thread_with_priority(thread_t * thread, queue_t * to,
-	enum proc_priority priority)
+	u32 priority)
 {
 	unsigned id = atomic_add_old(&queue_id, 1);
 
-	union queue_priority p;
-	p.fields.priority = priority;
-	p.fields.id = id;
-	add_thread_with_priority_and_id(thread, to, p);
+	thread->entry.priority.fields.priority = priority;
+	thread->entry.priority.fields.id = id;
+	primitive_add_thread(thread, to);
 }
 
 void add_thread(thread_t * thread, queue_t * to)
@@ -148,11 +160,10 @@ void add_thread(thread_t * thread, queue_t * to)
 	add_thread_with_priority(thread, to, thread->process->priority);
 }
 
-void sleep_thread(thread_t * thread, unsigned long long time)
+void sleep_thread(thread_t * thread, time_t time)
 {
-	union queue_priority priority;
-	priority.scalar = time;
-	add_thread_with_priority_and_id(thread, &sleep_q, priority);
+	thread->entry.priority.scalar = (u64)time;
+	primitive_add_thread(thread, &sleep_q);
 }
 
 void sched_tick(void){ // one tick goes by
@@ -161,8 +172,8 @@ void sched_tick(void){ // one tick goes by
 	// We take things off the queue until we reach one which
 	// shouldn't be woken up yet.
 	thread_t * thread;
-	while ((thread = remove_thread(&sleep_q)) &&
-		thread->entry.priority.scalar <= (unsigned long long)get_time())
+	while ((thread = pick_thread(&sleep_q)) &&
+		thread->entry.priority.scalar <= (u64)get_time())
 			add_thread(thread, &thread_q);
 			
 	if (thread)

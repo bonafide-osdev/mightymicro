@@ -16,7 +16,10 @@ static unsigned null_path_length(queue_entry_t * q) {
 }
 
 // Test that a heap is valid.
-static test_result is_valid(queue_entry_t* q, unsigned long long min) {
+// It must be a leftist heap with parent/queue pointers.
+static test_result is_valid(queue_entry_t* q, queue_t* queue, queue_entry_t* parent,
+	unsigned long long min)
+{
 	if (!q) return true;
 	// min is the value of the parent node.
 	// It mustn't be bigger than ours, otherwise this isn't a heap.
@@ -26,8 +29,8 @@ static test_result is_valid(queue_entry_t* q, unsigned long long min) {
 	
 	// The left and right children must be valid,
 	// with elements no bigger than ours.
-	test_result sl = is_valid(q->left, q->priority.scalar);
-	test_result sr = is_valid(q->right, q->priority.scalar);
+	test_result sl = is_valid(q->left, 0, q, q->priority.scalar);
+	test_result sr = is_valid(q->right, 0, q, q->priority.scalar);
 	if (!sl) return sl;
 	if (!sr) return sr;
 
@@ -41,9 +44,15 @@ static test_result is_valid(queue_entry_t* q, unsigned long long min) {
 		fail("left has null path length " << null_path_length(q->left) <<
 			" but right has null path length " << null_path_length(q->right));
 			
+	// The parent and queue links must be correct.
+	if (q->parent != parent)
+		fail("invalid parent pointer");
+	if (q->queue != queue)
+		fail("invalid queue pointer");
+			
 	return true;
 }
-static test_result is_valid(queue_t* q) { return is_valid(q->heap, 0); }
+static test_result is_valid(queue_t* q) { return is_valid(q->heap, q, 0, 0); }
 
 // We allocate threads at runtime, and free all of them in one go.
 // This is the list of threads we've allocated.
@@ -54,6 +63,8 @@ static thread_t * new_thread() {
 	thread_t * t = new thread_t;
 	t->entry.left = 0;
 	t->entry.right = 0;
+	t->entry.parent = 0;
+	t->entry.queue = 0;
 	t->entry.null_path_length = 1;
 	threads_allocated.push_back(t);
 	return t;
@@ -83,12 +94,12 @@ static test_result do_lots_of_scheduling(int total, int count) {
 	
 	// Introduce some threads.
 	for (int i = 0; i < count; i++) {
-		union queue_priority p;
-		p.scalar = rand();
-		priorities.push_back(p.scalar);
+		thread_t * t = new_thread();
+		t->entry.priority.scalar = rand();
+		priorities.push_back(t->entry.priority.scalar);
 		test_result valid_heap = is_valid(&queue);
 		if (!valid_heap) return valid_heap;
-		add_thread_with_priority_and_id(new_thread(), &queue, p);
+		primitive_add_thread(t, &queue);
 	}
 	
 	// We're going to use the STL's heap to check that our heap is
@@ -101,7 +112,7 @@ static test_result do_lots_of_scheduling(int total, int count) {
 		// Pick a thread off the heap and check it's right.
 		test_result valid_heap = is_valid(&queue);
 		if (!valid_heap) return valid_heap;
-		thread_t * t = remove_thread(&queue);
+		thread_t * t = pick_thread(&queue);
 		if (t->entry.priority.scalar != priorities[0])
 			fail("expected priority " << priorities[0] <<
 				" but got priority " << t->entry.priority.scalar);
@@ -111,11 +122,11 @@ static test_result do_lots_of_scheduling(int total, int count) {
 		
 		if (total >= count) {
 			// Put a new thread on the heap.
-			union queue_priority p;
-			p.scalar = rand();
-			priorities.push_back(p.scalar);
+			t = new_thread();
+			t->entry.priority.scalar = rand();
+			priorities.push_back(t->entry.priority.scalar);
 			std::push_heap(priorities.begin(), priorities.end(), comp);
-			add_thread_with_priority_and_id(new_thread(), &queue, p);
+			primitive_add_thread(t, &queue);
 		}
 	}
 	
@@ -125,7 +136,7 @@ static test_result do_lots_of_scheduling(int total, int count) {
 	test_result valid_heap = is_valid(&queue);
 	if (!valid_heap) return valid_heap;
 
-	if (remove_thread(&queue))
+	if (pick_thread(&queue))
 		fail("expected queue to be empty");
 	
 	valid_heap = is_valid(&queue);

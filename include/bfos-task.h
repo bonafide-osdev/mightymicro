@@ -9,21 +9,27 @@ enum proc_priority {
 
 union queue_priority {
 	struct {
-		// (the priority is in the top bits)
-		unsigned long long id : 61;
-		unsigned long long priority : 3; // enum proc_priority
+		// (the priority is the top half)
+		u32 id;
+		u32 priority;
 	} fields;
-	unsigned long long scalar;
+	u64 scalar;
 };
 
 typedef struct queue_entry_s {
 	// See queue.c.
 	struct queue_entry_s * left, * right;
+	
+	// The parent of the node. NULL if it's the top node.
+	struct queue_entry_s * parent;
+	// The queue that the node belongs to, but only if this
+	// is the top node (i.e. if parent is NULL). NULL otherwise.
+	struct queue_s * queue;
 	unsigned null_path_length;
 	union queue_priority priority;
 } queue_entry_t;
 
-typedef struct {
+typedef struct queue_s {
 	queue_entry_t * heap;
 } queue_t;
 
@@ -62,29 +68,27 @@ __C bool queues_init(void);
 
 // Remove the highest-priority thread from the queue "from" and return it.
 // If "from" is empty, return 0.
-__C thread_t * remove_thread(queue_t * from);
+__C thread_t * pick_thread(queue_t * from);
 
-// Add a thread to another queue, giving it a custom queue_priority
-// (mostly used by internal task things - add_thread_with priority is for
-// giving a custom proc_priority).
+// Remove a thread from any queue it's on.
+__C void unqueue_thread(thread_t * thread);
+
+// Add a thread to another queue, with a custom priority.
 // The thread must not be on a queue already.
-__C void add_thread_with_priority_and_id(thread_t * thread, queue_t * to,
-	union queue_priority priority);
-
-//
-// These functions are defined using the other ones:
-//
-
-// Add a thread to another queue, giving it a custom proc_priority.
 __C void add_thread_with_priority(thread_t * thread, queue_t * to,
-	enum proc_priority priority);
-
+	u32 priority);
+	
 // Add a thread to another queue. The thread must not be on a queue already.
 // The thread is added with its usual priority.
 __C void add_thread(thread_t * thread, queue_t * to);
 
 // Make a thread sleep until a certain time.
 // The thread must not be on a queue already.
-__C void sleep_thread(thread_t * thread, unsigned long long time);
+__C void sleep_thread(thread_t * thread, time_t time);
+
+// Add a thread to another queue, using its thread->entry.priority as the
+// priority.
+// (can lead to starvation if not used carefully)
+__C void primitive_add_thread(thread_t * thread, queue_t * to);
 
 __C void sched_tick(void);
