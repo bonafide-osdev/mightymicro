@@ -157,7 +157,33 @@ static test_result do_lots_of_scheduling(int total, int count) {
 	return true;
 }
 
-int main() {
+static test_result do_lots_of_unchecked_scheduling(
+	const std::vector<thread_t *>& threads, int count)
+{
+	// Put lots of threads through a queue without checking anything.
+	queue_t queue;
+	queue.heap = 0;
+	
+	int i;
+	int size = threads.size();
+	for (i = 0; i < count; i++) {
+		primitive_add_thread(threads[i], &queue);
+	}
+	
+	std::cout << "depth is " << null_path_length(queue.heap) << "..." << std::flush;
+	
+	for (; i < size; i++) {
+		pick_thread(&queue);
+		primitive_add_thread(threads[i], &queue);
+	}
+	
+	std::cout << "depth is " << null_path_length(queue.heap) << "..." << std::flush;
+	
+	while(pick_thread(&queue));
+	return true;
+}
+
+static int test_queues() {
 	print_banner("thread queues");
 	
 	test("Initialising queues", queues_init());
@@ -170,6 +196,36 @@ int main() {
 		do_lots_of_scheduling(10000, 100));
 	test("Scheduling 10,000 threads with 1,000 threads in the queue at a time",
 		do_lots_of_scheduling(10000, 1000));
+		
+	return report_results();
+}
+
+static int test_queues_unchecked() {
+	print_banner("thread queues without checking");
+	
+	int thread_count = 1000000;
+	
+	std::vector<thread_t *> threads;
+	srand(0);
+	for (int i = 0; i < thread_count; i++) {
+		thread_t * t = new_thread();
+		t->entry.priority.scalar = rand();
+		threads.push_back(t);
+	}
+
+	for (int i = 1; i < thread_count; i *= 10) {
+		test("Scheduling " << thread_count << " threads with " << 
+			i << (i == 1 ? " thread " : " threads ") <<
+			"in the queue at a time",
+			do_lots_of_unchecked_scheduling(threads, i));
+	}
+
+	free_threads();
 	
 	return report_results();
+}
+	
+int main() {
+	int failed = test_queues();
+	return test_queues_unchecked() || failed;
 }
