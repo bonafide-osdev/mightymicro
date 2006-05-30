@@ -120,6 +120,18 @@ static test_result do_lots_of_scheduling(int total, int count) {
 		std::pop_heap(priorities.begin(), priorities.end(), comp);
 		priorities.pop_back();
 		
+		// Put a thread on the heap and immediately delete it.
+		t = new_thread();
+		t->entry.priority.scalar = rand();
+		primitive_add_thread(t, &queue);
+
+		valid_heap = is_valid(&queue);
+		if (!valid_heap) return valid_heap;
+		
+		unqueue_thread(t);
+		valid_heap = is_valid(&queue);
+		if (!valid_heap) return valid_heap;
+		
 		if (total >= count) {
 			// Put a new thread on the heap.
 			t = new_thread();

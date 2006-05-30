@@ -160,6 +160,63 @@ void add_thread(thread_t * thread, queue_t * to)
 	add_thread_with_priority(thread, to, thread->process->priority);
 }
 
+void unqueue_thread(thread_t * thread)
+{
+	lock_queues();
+
+	queue_entry_t * this = &thread->entry;
+	queue_entry_t * parent = this->parent;
+	
+	// We're going to merge our children into one heap,
+	// and then change our parent to point at our children
+	// instead of us.
+
+	queue_entry_t * children =
+		merge_heaps(this->left, this->right);
+		
+	// Our children should have the same parent as we did now.
+	if (children) {
+		children->parent = parent;
+		children->queue = this->queue;
+	}
+	
+	// Now change our parent.
+	if (parent) {
+		if (parent->left == this)
+			parent->left = children;
+		else
+			parent->right = children;
+	} else if (this->queue)
+		this->queue->heap = children;
+		
+	// We have a bit of work to do to maintain the invariant...
+	// * The parent's null_path_length might now be wrong,
+	//   since its children have changed.
+	// * The parent's left and right pointers might need swapping.
+	// We need to go up to the root fixing this.
+	while(parent) {
+		if (null_path_length(parent->left) < null_path_length(parent->right))
+		{
+			// Swap left and right around.
+			queue_entry_t * t = parent->left;
+			parent->left = parent->right;
+			parent->right = t;
+		}
+		// Fix the null path length.
+		parent->null_path_length = null_path_length(parent->right) + 1;
+		parent = parent->parent;
+	}
+	
+	// Also, we have to turn the thread back into a 1-element heap.
+	this->left = 0;
+	this->right = 0;
+	this->parent = 0;
+	this->queue = 0;
+	this->null_path_length = 1;
+	
+	unlock_queues();
+}
+
 void sleep_thread(thread_t * thread, time_t time)
 {
 	thread->entry.priority.scalar = (u64)time;
