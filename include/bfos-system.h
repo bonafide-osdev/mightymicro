@@ -10,8 +10,7 @@ typedef struct cpu_s {
 } cpu_t;
 
 typedef struct system_s {
-	process_t **process; // the entire process list
-	size_t process_c; // how many processes are there
+	process_t *process; // the entire process list
 	lock_t process_l; // lock the process tree
 	cpu_t **cpu; // system processes
 	size_t cpu_c; // how many cpu's
@@ -25,3 +24,8 @@ typedef struct system_s {
 
 
 extern system_t system;
+
+extern __thread cpu_t *my_cpu;
+
+#define running_thread() my_cpu->running
+#define running_proc() my_cpu->running->process

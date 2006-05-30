@@ -1,0 +1,75 @@
+//              ---- bfos-cap.h ----
+// this source code (making up part the MM kernel)
+// is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// this code is covered by the BGL (BFOS Global License)
+
+// Caps can be different types.
+enum cap_type {
+	// A process (can do things like setting priority)
+	process_cap_t,
+	// A thread (each thread gets automatically added into the processes cap list, threads are LOCAL-PROCESS-ONLY)
+	thread_cap_t,
+	// A memory region (at least it will be with the region MM)
+	region_cap_t,
+	// An IPC target
+	ipc_cap_t,
+	// An IPMM target
+	ipmm_cap_t,
+	// An all-purpose clone of another cap
+	// (this is used for caps that don't know how to clone themselves,
+	// like everything apart from IPC)
+	clone_cap_t,
+	// The null cap, might not need this
+	null_cap_t,
+	// An empty slot in the table
+	free_cap_t,
+	// A slot that has version 0xfff, so we can't reuse it safely
+	// because there might still be old caps pointing at it
+	dead_cap_t
+};
+
+typedef struct cap_s {
+	atomic_t k_ref_count; // Number of references the kernel is holding
+	                      // to this cap, can't be deleted while != 0.
+	atomic_t k_write_count; // Is the kernel trying to change the cap?
+	
+	union { // Type-specific information
+		struct ipc_cap_object *ico; // info about this cap
+
+		// The index of next free cap in the table.
+		struct { cap_id next; } free;
+
+		// The process itself, or thread itself.
+		struct process_s * process;
+		struct thread_s * thread;
+		struct {
+			u32 netid; // the remotes machine id
+			cap_id cid; // the cap_id that the remote kernel has in its rcaps table
+		} remote;
+	} info;
+	struct {
+		enum cap_type type; // What type of cap is this?
+	} kernel;
+	cap_id id; // the clients id for this cap;
+} cap_t;
+
+// An array of capabilities (one array per process)
+typedef struct cap_table_s {
+	cap_t * table;
+	u32 size;
+	cap_id first_free_cap;
+} cap_table_t;
+
+__BEGINC
+// stuff used by syscalls.c
+bool cap_create_us(cap_id cap, pointer caps);
+cap_id cap_move(cap_id cap_donate, cap_id cap_to);
+bool cap_destroy(cap_id cap);
+
+
+bool cap_init(void);
+cap_table_t *cap_create_table(void);
+cap_t *cap_create(enum cap_type type); // (for the running process)
+cap_t *cap_create_p(struct process_s *p, enum cap_type type);
+bool cap_delete(struct process_s *p, cap_id cap);
+__ENDC

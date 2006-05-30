@@ -1,0 +1,29 @@
+//              ---- process.c ----
+// this source code (making up part the MM kernel)
+// is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// this code is covered by the BGL (BFOS Global License)
+
+#include "bfos-all.h"
+
+process_t *process_create(void){
+	process_t *p = (process_t *)mm_malloc(sizeof(process_t));
+	if(p == NULL) return NULL;
+	p->priority = finished_soon; // my priority
+	p->thread = NULL; // my threads
+	size_t map_size = (system.u_virt_stop - system.u_virt_start) / PAGE_SIZE / 8; // (a bit for each page)
+	p->vmc_page = mm_valloc(map_size); // setup a virtual memory map
+	p->caps = cap_create_table();
+	if(p->vmc_page == 0 || p->caps == NULL){
+		mm_free((pointer)p);
+		return NULL;
+	}
+	memset((void *)p->vmc_page, 0, map_size);
+
+	while(lock_grab(&system.process_l)) ;
+	p->prev = NULL;
+	p->next = system.process;
+	if(p->next) p->next->prev = p;
+	system.process = p;
+	lock_release(&system.process_l);
+	return p;
+}

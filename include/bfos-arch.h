@@ -4,6 +4,11 @@
 // this code is covered by the BGL (BFOS Global License)
 
 #define PAGE_SIZE 4096
+#define PAGE_MASK 0xFFFFF000
+#define WRITABLE 1
+#define PRESENT 2
+
+#include <string.h>
 
 typedef struct arch_system_s {
 
@@ -17,5 +22,15 @@ typedef struct arch_thread_s {
 __C bool arch_system_init(void);
 
 __C bool arch_task_init(void);
+
+// Make vaddr the page that's at paddr
+__C bool map_page(pointer vaddr, pointer paddr, pointer flags);
+
+__C bool unmap_page(pointer addr);
+
+__C pointer paddr_page(pointer vaddr);
+
+struct thread_s;
+__C bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s *), pointer stack);
 
 static inline time_t get_time(void){ return 0; }

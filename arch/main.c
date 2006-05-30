@@ -44,3 +44,26 @@ bool arch_system_init(void){
 bool arch_task_init(void){
 	return true;
 }
+
+// (There's one address space, and it's Linux's to map: pages are copied)
+bool map_page(pointer vaddr, pointer paddr, pointer flags){
+	(void)flags;
+	memcpy((void *)vaddr, (void *)paddr, PAGE_SIZE);
+	return true;
+}
+
+bool unmap_page(pointer addr){
+	(void)addr;
+	return true;
+}
+
+pointer paddr_page(pointer vaddr){
+	return vaddr;
+}
+
+bool arch_thread_create(thread_t *thread, void (*start)(thread_t *), pointer stack){
+	(void)thread;
+	(void)start;
+	(void)stack;
+	return true; // (it doesn't run yet)
+}

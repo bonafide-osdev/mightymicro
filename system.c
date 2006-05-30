@@ -6,11 +6,11 @@
 #include "bfos-all.h"
 
 system_t system;
+__thread cpu_t *my_cpu;
 
 bool system_init(void){
 	system.process = NULL;
-	system.process_c = 0;
-	init_lock(&system.process_l);
+	lock_init(&system.process_l);
 	system.cpu = NULL;
 	system.cpu_c = 0;
 	system.mem_size = 0;

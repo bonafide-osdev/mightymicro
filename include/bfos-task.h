@@ -47,19 +47,20 @@ typedef struct thread_s {
 	// The number of times this thread has run
 	int times_scheduled;
 
-	lock_t lock;
+	// This thread's place in its process's list of threads.
+	struct thread_s * next, * prev;
 
 	arch_thread_t arch;
 } thread_t;
 
 typedef struct process_s {
 	enum proc_priority priority; // my priority
-	size_t rtc; // how many threads do i have ?
-	thread_t **thread; // my threads
+	thread_t *thread; // my threads
 	pointer vmc_page; // page which contains the virtual memory usage map
-	bool kernel; // is it kernel-level(true) or user-level(false) 
-	lock_t lock; // lock to prevent conflicting changes
-	struct cap_table *caps;
+	cap_table_t *caps;
+
+	// This process's place in the list of processes.
+	struct process_s * next, * prev;
 } process_t;
 
 __C bool task_init(void);
@@ -92,3 +93,14 @@ __C void sleep_thread(thread_t * thread, time_t time);
 __C void primitive_add_thread(thread_t * thread, queue_t * to);
 
 __C void sched_tick(void);
+
+__C process_t *process_create(void);
+
+__C thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack);
+
+// (for syscalls)
+__C bool thread_pause(cap_id cap);
+__C bool thread_resume(cap_id cap);
+__C bool thread_sleep(pointer msec);
+__C void thread_delete_self(void);
+__C bool thread_delete(cap_id cap);

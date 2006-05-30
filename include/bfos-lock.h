@@ -3,7 +3,7 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-// Declare it as lock_t foo, and call init_lock(&foo) before using it
+// Declare it as lock_t foo, and call lock_init(&foo) before using it
 
 #include <semaphore.h>
 #include <assert.h>
@@ -15,19 +15,19 @@ typedef struct {
 	sem_t sem; // 1 when it's free
 } lock_t;
 
-static inline void init_lock(lock_t * l) {
+static inline void lock_init(lock_t * l) {
 	sem_init(&l->sem, false, 1);
 	l->is_inited = LOCK_INITED;
 }
 
-// grab_lock(&foo): 0 if we have it now
-static inline int grab_lock(lock_t * l) {
+// lock_grab(&foo): 0 if we have it now
+static inline int lock_grab(lock_t * l) {
 	assert(l->is_inited == LOCK_INITED);
 	return sem_trywait(&l->sem);
 }
 
-// release_lock(&foo)
-static inline int release_lock(lock_t * l) {
+// lock_release(&foo)
+static inline int lock_release(lock_t * l) {
 	assert(l->is_inited == LOCK_INITED);
 	return sem_post(&l->sem);
 }

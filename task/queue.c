@@ -13,15 +13,15 @@ static queue_t sleep_q;
 static lock_t queue_lock;
 
 static void lock_queues(void) {
-	while(grab_lock(&queue_lock));
+	while(lock_grab(&queue_lock));
 }
 
 static void unlock_queues(void) {
-	release_lock(&queue_lock);
+	lock_release(&queue_lock);
 }
 
 bool queues_init(void){
-	init_lock(&queue_lock);
+	lock_init(&queue_lock);
 	return true;
 }
 

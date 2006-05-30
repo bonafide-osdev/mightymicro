@@ -25,5 +25,11 @@ int main(void){
 		return -1;
 	}
 	debug_printf("OK\n");
+	debug_printf("Starting Caps ... ");
+	if(!cap_init()){
+		debug_printf("FAILED\n");
+		return -1;
+	}
+	debug_printf("OK\n");
 	return 0;
 }

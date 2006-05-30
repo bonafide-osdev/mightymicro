@@ -29,7 +29,7 @@ static lock_t vk_lock;
 
 bool mm_virt_init(void) {
 	vk_ptr = system.k_virt_start;
-	init_lock(&vk_lock);
+	lock_init(&vk_lock);
 	return true;
 }
 
@@ -51,7 +51,7 @@ pointer mm_malloc(size_t len){
 	}
 	len = (len + 7) & ~7; // (keep the blocks aligned)
 	pointer start = 0;
-	while(grab_lock(&vk_lock)) 
+	while(lock_grab(&vk_lock)) 
 		debug_printf("M: wait lock");
 	struct vblock *t = vk_free , *p = NULL, *n;
 	while(t != NULL && t->size < (len + sizeof(struct vblock))){
@@ -80,12 +80,12 @@ pointer mm_malloc(size_t len){
 			start = n->start;
 		}
 	}
-	release_lock(&vk_lock);
+	lock_release(&vk_lock);
 	return start;
 }
 
 void mm_free(pointer address){
-	while(grab_lock(&vk_lock)) ;
+	while(lock_grab(&vk_lock)) ;
 	struct vblock *p = NULL, *t = vk_inuse;
 	while(t != NULL && t->start != address){
 		p = t;
@@ -93,7 +93,7 @@ void mm_free(pointer address){
 	}
 	if(t == NULL){
 		debug_printf("FREE: 0x%x doesnt exist in the list\n", address);
-		release_lock(&vk_lock);
+		lock_release(&vk_lock);
 		return;
 	}
 	if(p == NULL){
@@ -102,5 +102,5 @@ void mm_free(pointer address){
 		p->next = t->next;
 	}
 	mm_add_free(t);
-	release_lock(&vk_lock);
+	lock_release(&vk_lock);
 }
