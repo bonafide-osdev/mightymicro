@@ -94,6 +94,15 @@ __C void primitive_add_thread(thread_t * thread, queue_t * to);
 
 __C void sched_tick(void);
 
+// Switch to another thread, and add the currently running
+// thread to a queue. The function will block until the thread
+// is scheduled again.
+__C void yield_to_queue(queue_t * queue);
+// Switch to another thread and make this thread runnable.
+__C void yield(void);
+
+extern queue_t runnable_queue;
+
 __C process_t *process_create(void);
 
 __C thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack);

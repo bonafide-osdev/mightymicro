@@ -16,3 +16,9 @@ bool system_init(void){
 	system.mem_size = 0;
 	return arch_system_init();
 }
+
+// Start using a cpu (there's one so far)
+bool cpu_init(void){
+	my_cpu = system.cpu[0];
+	return my_cpu != NULL;
+}

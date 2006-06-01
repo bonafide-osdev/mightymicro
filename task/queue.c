@@ -5,9 +5,6 @@
 
 #include "bfos-all.h"
 
-static queue_t thread_q;
-static queue_t sleep_q;
-
 // It should be possible to make a lock-free implementation,
 // but never mind for the moment.
 static lock_t queue_lock;
@@ -215,25 +212,4 @@ void unqueue_thread(thread_t * thread)
 	this->null_path_length = 1;
 	
 	unlock_queues();
-}
-
-void sleep_thread(thread_t * thread, time_t time)
-{
-	thread->entry.priority.scalar = (u64)time;
-	primitive_add_thread(thread, &sleep_q);
-}
-
-void sched_tick(void){ // one tick goes by
-	// Wake up any sleeping threads which need waking up.
-	
-	// We take things off the queue until we reach one which
-	// shouldn't be woken up yet.
-	thread_t * thread;
-	while ((thread = pick_thread(&sleep_q)) &&
-		thread->entry.priority.scalar <= (u64)get_time())
-			add_thread(thread, &thread_q);
-			
-	if (thread)
-		// This one shouldn't be woken up yet.
-		sleep_thread(thread, thread->entry.priority.scalar);
 }

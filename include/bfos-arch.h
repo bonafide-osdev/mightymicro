@@ -9,13 +9,14 @@
 #define PRESENT 2
 
 #include <string.h>
+#include <ucontext.h>
 
 typedef struct arch_system_s {
 
 } arch_system_t;
 
 typedef struct arch_thread_s {
-
+	ucontext_t context; // where it is, when it isn't running
 } arch_thread_t;
 
 
@@ -30,7 +31,12 @@ __C bool unmap_page(pointer addr);
 
 __C pointer paddr_page(pointer vaddr);
 
+struct process_s;
 struct thread_s;
 __C bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s *), pointer stack);
+
+__C void set_address_space(struct process_s * process);
+
+__C void switch_to_thread(struct thread_s * thread);
 
 static inline time_t get_time(void){ return 0; }

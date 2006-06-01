@@ -4,6 +4,7 @@
 // this code is covered by the BGL (BFOS Global License)
 
 __C bool system_init(void);
+__C bool cpu_init(void);
 
 typedef struct cpu_s {
 	thread_t *running; // which thread is running ?

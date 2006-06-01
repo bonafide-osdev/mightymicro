@@ -5,6 +5,9 @@
 #include "bfos-all.h"
 
 #include <malloc.h>
+#define system libc_system // (ours is a struct)
+#include <stdlib.h>
+#undef system
 
 bool arch_system_init(void){
 	// basically we setup everything that is arch-dependant here
@@ -61,9 +64,47 @@ pointer paddr_page(pointer vaddr){
 	return vaddr;
 }
 
+// Threads are switched with ucontext. (svn used GNU Pth, which isn't kept up)
+#define STACK_SIZE 0x10000
+
+static void thread_main(unsigned thread, unsigned start){
+	((void (*)(thread_t *))start)((thread_t *)thread);
+	// It's over (its stack is still in use, so it's left as it is). When
+	// there's nothing more to run, so is the kernel
+	thread_t *next = pick_thread(&runnable_queue);
+	if(next == NULL){
+		debug_printf("No threads left to run\n");
+		exit(0);
+	}
+	switch_to_thread(next);
+}
+
 bool arch_thread_create(thread_t *thread, void (*start)(thread_t *), pointer stack){
-	(void)thread;
-	(void)start;
 	(void)stack;
-	return true; // (it doesn't run yet)
+	ucontext_t *context = &thread->arch.context;
+	void *s = malloc(STACK_SIZE);
+	if(s == NULL || getcontext(context) != 0){
+		free(s);
+		return false;
+	}
+	context->uc_stack.ss_sp = s;
+	context->uc_stack.ss_size = STACK_SIZE;
+	context->uc_link = NULL;
+	makecontext(context, (void (*)(void))thread_main, 2, (unsigned)thread, (unsigned)start);
+	return true;
+}
+
+void set_address_space(process_t *process){
+	(void)process;
+}
+
+// Returns when something switches back to the thread that called it
+void switch_to_thread(thread_t *thread){
+	thread_t *last = running_thread();
+	running_thread() = thread;
+	if(last != NULL){
+		swapcontext(&last->arch.context, &thread->arch.context);
+	}else{
+		setcontext(&thread->arch.context); // (the kernel starting)
+	}
 }
