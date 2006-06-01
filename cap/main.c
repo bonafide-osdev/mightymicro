@@ -84,14 +84,26 @@ cap_t *cap_create(enum cap_type type){
 	return cap_create_p(running_proc(), type);
 }
 
+// A process's cap, or NULL if that isn't (or is no longer) one
+static cap_t *cap_find(process_t *p, cap_id cap){
+	if(cap.split.index >= p->caps->size){
+		return NULL;
+	}
+	cap_t *c = &p->caps->table[cap.split.index];
+	if(c->id.id != cap.id || c->kernel.type == free_cap_t || c->kernel.type == dead_cap_t){
+		return NULL;
+	}
+	return c;
+}
+
 bool cap_delete(process_t *p, cap_id cap){
 	cap_table_t *t = p->caps;
-	if(cap.split.index >= t->size){
+	cap_t *c = cap_find(p, cap);
+	if(c == NULL){
 		return false;
 	}
-	cap_t *c = &t->table[cap.split.index];
-	if(c->id.id != cap.id || c->kernel.type == free_cap_t || c->kernel.type == dead_cap_t){
-		return false;
+	if(c->kernel.type == ipc_cap_t && c->info.ico != NULL){
+		ipc_object_close(c->info.ico, ipc_object_end(c->info.ico, p, cap));
 	}
 	if(c->id.split.version >= 0xFFE){
 		// its versions are used up: someone could still have an old id
@@ -105,10 +117,66 @@ bool cap_delete(process_t *p, cap_id cap){
 	return true;
 }
 
-bool cap_create_us(cap_id cap, pointer caps){
-	(void)cap;
-	(void)caps;
-	return false; // (not written yet)
+// The process that a cap can give things to (its own, or an ipc cap's other end)
+static process_t *get_other_process(process_t *p, cap_id cap){
+	cap_t *c = cap_find(p, cap);
+	if(c == NULL){
+		return NULL;
+	}
+	switch(c->kernel.type){
+		case process_cap_t:
+			return c->info.process;
+		case ipc_cap_t:
+			// (NULL if it's gone)
+			return c->info.ico->proc[!ipc_object_end(c->info.ico, p, cap)];
+		default:
+			debug_printf("TYPE NOT IMPLEMENTED (%i,0x%x)\n", c->kernel.type, cap.id);
+			return NULL;
+	}
+}
+
+bool cap_create_us(cap_id cap, pointer caps, enum cap_type type){
+	// tests we need
+	//	check that caps is actualy in user space, and that it wont do anything funky
+	if(type != ipc_cap_t && type != ipmm_cap_t){
+		debug_printf("Cannot create cap of this type\n");
+		return false;
+	}
+	process_t *proc[2] = { running_proc(), get_other_process(running_proc(), cap) };
+	cap_id ids[2];
+	void *object = NULL;
+	int made;
+	for(made = 0; made < 2; made++){
+		cap_t *c = cap_create_p(proc[made], type);
+		if(c == NULL){
+			break;
+		}
+		c->info.ico = NULL;
+		ids[made] = c->id;
+	}
+	if(made == 2){
+		if(type == ipc_cap_t){
+			object = ipc_object_create(ids, proc);
+		}else{
+			object = ipmm_object_create(ids, proc);
+		}
+	}
+	// (not until now, as making a cap can move the table)
+	for(int i = 0; i < made; i++){
+		if(object == NULL){
+			cap_delete(proc[i], ids[i]);
+		}else if(type == ipc_cap_t){
+			cap_find(proc[i], ids[i])->info.ico = object;
+		}else{
+			cap_find(proc[i], ids[i])->info.imo = object;
+		}
+	}
+	if(object == NULL){
+		return false;
+	}
+	((cap_id *)caps)[0] = ids[0];
+	((cap_id *)caps)[1] = ids[1];
+	return true;
 }
 
 cap_id cap_move(cap_id cap_donate, cap_id cap_to){

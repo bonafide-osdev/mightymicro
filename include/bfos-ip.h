@@ -1,0 +1,33 @@
+//              ---- bfos-ip.h ----
+// this source code (making up part the MM kernel)
+// is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// this code is covered by the BGL (BFOS Global License)
+
+// What the caps at both ends of an ipc connection share. End i is gone (its
+// cap was deleted) when proc[i] is NULL
+typedef struct ipc_cap_object_s {
+	void *buffer[2]; // what's waiting for each end to receive it
+	size_t buff_size[2]; // how much of each buffer is used
+	size_t buff_msize[2]; // max size of each buffer
+	struct process_s *proc[2]; // which 2 processes use this object
+	struct thread_s *thread[2]; // which threads are waiting for this object
+	cap_id cap[2]; // what the capid's are in each process
+} ipc_cap_object_t;
+
+typedef struct ipmm_cap_object_s { // object that caps store about ipmm
+	pointer block[2]; // which addresses is this ipmm talking about
+	size_t block_size[2]; // size of each block
+	struct process_s *proc[2]; // which 2 processes use this object
+	cap_id cap[2]; // what the capid's are in each process
+} ipmm_cap_object_t;
+
+__BEGINC
+// (these are NULL if there's no memory for one)
+ipc_cap_object_t *ipc_object_create(cap_id caps[2], struct process_s *proc[2]);
+ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], struct process_s *proc[2]);
+
+// Which end of it a process's cap is, or -1
+int ipc_object_end(ipc_cap_object_t *ico, struct process_s *p, cap_id cap);
+// An end's cap is gone. It's freed when they both are
+void ipc_object_close(ipc_cap_object_t *ico, int side);
+__ENDC

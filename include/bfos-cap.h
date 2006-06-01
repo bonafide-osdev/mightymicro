@@ -34,7 +34,9 @@ typedef struct cap_s {
 	atomic_t k_write_count; // Is the kernel trying to change the cap?
 	
 	union { // Type-specific information
-		struct ipc_cap_object *ico; // info about this cap
+		struct ipc_cap_object_s *ico; // info about this cap (as an ipc object)
+
+		struct ipmm_cap_object_s *imo; // info about this cap (as an ipmm object)
 
 		// The index of next free cap in the table.
 		struct { cap_id next; } free;
@@ -62,7 +64,9 @@ typedef struct cap_table_s {
 
 __BEGINC
 // stuff used by syscalls.c
-bool cap_create_us(cap_id cap, pointer caps);
+// Make an ipc or ipmm cap for us, and its other end for the process that cap
+// is for. caps is a cap_id[2]: ours, then theirs
+bool cap_create_us(cap_id cap, pointer caps, enum cap_type type);
 cap_id cap_move(cap_id cap_donate, cap_id cap_to);
 bool cap_destroy(cap_id cap);
 

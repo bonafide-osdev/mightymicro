@@ -6,10 +6,26 @@
 #include "bfos-all.h"
 
 static void thread(thread_t * t){
+	cap_id my_caps[2];
+	// Its process's first cap is for the other process
+	cap_id other;
+	other.split.index = 0;
+	other.split.version = 1;
+	if(!cap_create_us(other, (pointer)my_caps, ipc_cap_t)){
+		debug_printf("cap_create_us FAILED\n");
+	}
 	for(int i = 0; i < 3; i++){
-		debug_printf("In thread %p (%i)\n", (void *)t, i);
+		debug_printf("In thread %p (%i), caps are 0x%x and 0x%x\n", (void *)t, i, my_caps[0].id, my_caps[1].id);
 		yield();
 	}
+}
+
+// Give a process a cap for another
+static bool give_process(process_t * p, process_t * other){
+	cap_t * c = cap_create_p(p, process_cap_t);
+	if(c == NULL) return false;
+	c->info.process = other;
+	return true;
 }
 
 int main(void){
@@ -44,13 +60,14 @@ int main(void){
 		return -1;
 	}
 	debug_printf("OK\n");
-	process_t * p = process_create();
-	if(p == NULL){
-		debug_printf("couldn't make a process\n");
+	process_t * p1 = process_create();
+	process_t * p2 = process_create();
+	if(p1 == NULL || p2 == NULL || !give_process(p1, p2) || !give_process(p2, p1)){
+		debug_printf("couldn't make two processes\n");
 		return 1;
 	}
 	for(int i = 0; i < 10; i++){
-		thread_t * t = thread_create(p, thread, 0);
+		thread_t * t = thread_create((i & 1) ? p2 : p1, thread, 0);
 		if(t == NULL){
 			debug_printf("couldn't make thread %i\n", i);
 			return 1;
