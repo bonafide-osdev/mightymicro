@@ -5,8 +5,8 @@
 
 #include "bfos-all.h"
 
-// (not whole pages: they'd be mm_valloc's)
-#define IPC_BUFFER 4088
+// (with what mm_malloc adds, a page)
+#define IPC_BUFFER 4080
 
 ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]){
 	ipc_cap_object_t *ico = (ipc_cap_object_t *)mm_malloc(sizeof(ipc_cap_object_t));
@@ -52,4 +52,70 @@ void ipc_object_close(ipc_cap_object_t *ico, int side){
 		mm_free((pointer)ico->buffer[1]);
 		mm_free((pointer)ico);
 	}
+}
+
+// The object of one of our ipc caps, and which end we are. NULL if it isn't a
+// cap for this
+static ipc_cap_object_t *ipc_grab_object(cap_id cap, int *me){
+	cap_t *c = cap_find(running_proc(), cap);
+	if(c == NULL || c->kernel.type != ipc_cap_t){
+		return NULL;
+	}
+	*me = ipc_object_end(c->info.ico, running_proc(), cap);
+	return c->info.ico;
+}
+
+bool ipc_reply(cap_id cap, pointer out, size_t sout){
+	int me;
+	ipc_cap_object_t *ico = ipc_grab_object(cap, &me);
+	if(ico == NULL){
+		debug_printf("ipc_reply: 0x%x isn't an ipc cap\n", cap.id);
+		return false;
+	}
+	int other = !me;
+	if(ico->proc[other] == NULL){
+		return false; // (it's gone)
+	}
+	if(sout == 0 || sout > ico->buff_msize[other] - ico->buff_size[other]){
+		return false; // oh crap wont fit
+	}
+	// after what's already waiting
+	memcpy((u8 *)ico->buffer[other] + ico->buff_size[other], (void *)out, sout);
+	ico->buff_size[other] += sout;
+	return true;
+}
+
+// The first of our caps that has something to receive, or 0
+static cap_id ipc_find_data(void){
+	process_t *p = running_proc();
+	for(u32 i = 0; i < p->caps->size; i++){
+		cap_t *c = &p->caps->table[i];
+		if(c->kernel.type == ipc_cap_t && c->info.ico->buff_size[ipc_object_end(c->info.ico, p, c->id)] > 0){
+			return c->id;
+		}
+	}
+	return (cap_id){ 0 };
+}
+
+size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block){
+	(void)block; // (should pause and wait for this ipc object)
+	int me;
+	cap_id cap = *c;
+	if(cap.id == 0){ // dont know what cap they wanna recv from
+		cap = ipc_find_data();
+	}
+	ipc_cap_object_t *ico = ipc_grab_object(cap, &me);
+	if(ico == NULL){
+		return 0;
+	}
+	u8 *data = ico->buffer[me];
+	size_t len = (sin > ico->buff_size[me]) ? ico->buff_size[me] : sin;
+	if(len == 0){
+		return 0; // no data
+	}
+	memcpy((void *)in, data, len);
+	ico->buff_size[me] -= len;
+	memmove(data, data + len, ico->buff_size[me]); // move the rest to the front
+	*c = cap;
+	return len;
 }

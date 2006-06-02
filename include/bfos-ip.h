@@ -30,4 +30,10 @@ ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], struct process_s *proc[2])
 int ipc_object_end(ipc_cap_object_t *ico, struct process_s *p, cap_id cap);
 // An end's cap is gone. It's freed when they both are
 void ipc_object_close(ipc_cap_object_t *ico, int side);
+
+// Send a message. false if the other end is gone, or has no room for it
+bool ipc_reply(cap_id cap, pointer out, size_t sout);
+// Receive up to sin bytes from c (or if it's 0, from any cap: c is set to
+// which). Returns how many
+size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block);
 __ENDC

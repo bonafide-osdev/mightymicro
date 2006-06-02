@@ -84,8 +84,7 @@ cap_t *cap_create(enum cap_type type){
 	return cap_create_p(running_proc(), type);
 }
 
-// A process's cap, or NULL if that isn't (or is no longer) one
-static cap_t *cap_find(process_t *p, cap_id cap){
+cap_t *cap_find(process_t *p, cap_id cap){
 	if(cap.split.index >= p->caps->size){
 		return NULL;
 	}

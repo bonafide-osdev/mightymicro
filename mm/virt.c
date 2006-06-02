@@ -54,7 +54,7 @@ pointer mm_malloc(size_t len){
 	while(lock_grab(&vk_lock)) 
 		debug_printf("M: wait lock");
 	struct vblock *t = vk_free , *p = NULL, *n;
-	while(t != NULL && t->size < (len + sizeof(struct vblock))){
+	while(t != NULL && t->size < len){
 		p = t;
 		t = t->next;
 	}
@@ -64,11 +64,13 @@ pointer mm_malloc(size_t len){
 		}else{
 			vk_free = t->next;
 		}
-		n = (struct vblock *)(t->start + len); // create a new block (after our data)
-		n->size = t->size - (len + sizeof(struct vblock));
-		n->start = t->start + (len + sizeof(struct vblock));
-		mm_add_free(n);
-		t->size = len;
+		if(t->size > len + sizeof(struct vblock)){ // is there room for more ?
+			n = (struct vblock *)(t->start + len); // create a new block (after our data)
+			n->size = t->size - (len + sizeof(struct vblock));
+			n->start = t->start + (len + sizeof(struct vblock));
+			mm_add_free(n);
+			t->size = len;
+		}
 		add_vkinuse(t);
 		start = t->start;
 	}else{ // we have to find another block

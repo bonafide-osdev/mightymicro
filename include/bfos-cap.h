@@ -75,5 +75,7 @@ bool cap_init(void);
 cap_table_t *cap_create_table(void);
 cap_t *cap_create(enum cap_type type); // (for the running process)
 cap_t *cap_create_p(struct process_s *p, enum cap_type type);
+// A process's cap, or NULL if that isn't (or is no longer) one
+cap_t *cap_find(struct process_s *p, cap_id cap);
 bool cap_delete(struct process_s *p, cap_id cap);
 __ENDC

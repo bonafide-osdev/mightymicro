@@ -14,9 +14,17 @@ static void thread(thread_t * t){
 	if(!cap_create_us(other, (pointer)my_caps, ipc_cap_t)){
 		debug_printf("cap_create_us FAILED\n");
 	}
-	for(int i = 0; i < 3; i++){
-		debug_printf("In thread %p (%i), caps are 0x%x and 0x%x\n", (void *)t, i, my_caps[0].id, my_caps[1].id);
-		yield();
+	debug_printf("In thread %p, caps are 0x%x and 0x%x\n", (void *)t, my_caps[0].id, my_caps[1].id);
+	char data[3] = "ab";
+	if(!ipc_reply(my_caps[0], (pointer)data, sizeof(data))){
+		debug_printf("ipc_reply FAILED\n");
+	}
+	yield();
+	// Whatever any of the other process's threads sent
+	cap_id cap = { 0 };
+	while(ipc_recv(&cap, (pointer)data, sizeof(data), false) == sizeof(data)){
+		debug_printf("ipc_recv on 0x%x got '%s'\n", cap.id, data);
+		cap.id = 0;
 	}
 }
 
