@@ -13,6 +13,7 @@ ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]){
 	if(ico == NULL){
 		return NULL;
 	}
+	lock_init(&ico->lock);
 	for(int i = 0; i < 2; i++){
 		ico->buffer[i] = (void *)mm_malloc(IPC_BUFFER);
 		ico->buff_size[i] = 0; // nothing is used yet
@@ -44,6 +45,7 @@ int ipc_object_end(ipc_cap_object_t *ico, process_t *p, cap_id cap){
 }
 
 void ipc_object_close(ipc_cap_object_t *ico, int side){
+	while(lock_grab(&ico->lock)) wait();
 	ico->proc[side] = NULL;
 	ico->thread[side] = NULL;
 	ico->buff_size[side] = 0; // (what it sent can still be received)
@@ -51,18 +53,25 @@ void ipc_object_close(ipc_cap_object_t *ico, int side){
 		mm_free((pointer)ico->buffer[0]);
 		mm_free((pointer)ico->buffer[1]);
 		mm_free((pointer)ico);
+		return;
 	}
+	lock_release(&ico->lock);
 }
 
-// The object of one of our ipc caps, and which end we are. NULL if it isn't a
-// cap for this
+// The object of one of our ipc caps, locked, and which end we are. NULL if it
+// isn't a cap for this
 static ipc_cap_object_t *ipc_grab_object(cap_id cap, int *me){
-	cap_t *c = cap_find(running_proc(), cap);
-	if(c == NULL || c->kernel.type != ipc_cap_t){
-		return NULL;
+	process_t *p = running_proc();
+	ipc_cap_object_t *ico = NULL;
+	while(lock_grab(&p->caps->l)) wait();
+	cap_t *c = cap_find(p, cap);
+	if(c != NULL && c->kernel.type == ipc_cap_t){
+		ico = c->info.ico;
+		while(lock_grab(&ico->lock)) wait();
+		*me = ipc_object_end(ico, p, cap);
 	}
-	*me = ipc_object_end(c->info.ico, running_proc(), cap);
-	return c->info.ico;
+	lock_release(&p->caps->l);
+	return ico;
 }
 
 bool ipc_reply(cap_id cap, pointer out, size_t sout){
@@ -73,28 +82,31 @@ bool ipc_reply(cap_id cap, pointer out, size_t sout){
 		return false;
 	}
 	int other = !me;
-	if(ico->proc[other] == NULL){
-		return false; // (it's gone)
+	bool sent = false;
+	// (not if it's gone, or it wont fit)
+	if(ico->proc[other] != NULL && sout != 0 && sout <= ico->buff_msize[other] - ico->buff_size[other]){
+		// after what's already waiting
+		memcpy((u8 *)ico->buffer[other] + ico->buff_size[other], (void *)out, sout);
+		ico->buff_size[other] += sout;
+		sent = true;
 	}
-	if(sout == 0 || sout > ico->buff_msize[other] - ico->buff_size[other]){
-		return false; // oh crap wont fit
-	}
-	// after what's already waiting
-	memcpy((u8 *)ico->buffer[other] + ico->buff_size[other], (void *)out, sout);
-	ico->buff_size[other] += sout;
-	return true;
+	lock_release(&ico->lock);
+	return sent;
 }
 
 // The first of our caps that has something to receive, or 0
 static cap_id ipc_find_data(void){
 	process_t *p = running_proc();
-	for(u32 i = 0; i < p->caps->size; i++){
+	cap_id found = { 0 };
+	while(lock_grab(&p->caps->l)) wait();
+	for(u32 i = 0; i < p->caps->size && found.id == 0; i++){
 		cap_t *c = &p->caps->table[i];
 		if(c->kernel.type == ipc_cap_t && c->info.ico->buff_size[ipc_object_end(c->info.ico, p, c->id)] > 0){
-			return c->id;
+			found = c->id;
 		}
 	}
-	return (cap_id){ 0 };
+	lock_release(&p->caps->l);
+	return found;
 }
 
 size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block){
@@ -110,12 +122,12 @@ size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block){
 	}
 	u8 *data = ico->buffer[me];
 	size_t len = (sin > ico->buff_size[me]) ? ico->buff_size[me] : sin;
-	if(len == 0){
-		return 0; // no data
+	if(len > 0){
+		memcpy((void *)in, data, len);
+		ico->buff_size[me] -= len;
+		memmove(data, data + len, ico->buff_size[me]); // move the rest to the front
+		*c = cap;
 	}
-	memcpy((void *)in, data, len);
-	ico->buff_size[me] -= len;
-	memmove(data, data + len, ico->buff_size[me]); // move the rest to the front
-	*c = cap;
+	lock_release(&ico->lock);
 	return len;
 }

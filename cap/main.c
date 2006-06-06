@@ -50,6 +50,7 @@ cap_table_t *cap_create_table(void){
 	if(t == NULL){
 		return NULL;
 	}
+	lock_init(&t->l);
 	t->table = NULL;
 	t->size = 0;
 	if(!cap_expand_table(t)){
@@ -59,11 +60,28 @@ cap_table_t *cap_create_table(void){
 	return t;
 }
 
-cap_t *cap_create_p(process_t *p, enum cap_type type){
-	if(p == NULL){
-		return NULL;
-	}
-	cap_table_t *t = p->caps;
+static void lock_caps(process_t *p){
+	while(lock_grab(&p->caps->l)) wait();
+}
+
+static void unlock_caps(process_t *p){
+	lock_release(&p->caps->l);
+}
+
+// Lock two processes' caps (which can be the same one). Always in the same
+// order, so that two of these can't wait for each other
+static void lock_both_caps(process_t *a, process_t *b){
+	lock_caps((pointer)a < (pointer)b ? a : b);
+	if(a != b) lock_caps((pointer)a < (pointer)b ? b : a);
+}
+
+static void unlock_both_caps(process_t *a, process_t *b){
+	unlock_caps(a);
+	if(a != b) unlock_caps(b);
+}
+
+// (with the table locked, as for all of the static functions here)
+static cap_t *take_cap(cap_table_t *t, enum cap_type type){
 	if(t->first_free_cap.split.version == 0xFFF){
 		// need to allocate some more caps, a page outta do
 		if(!cap_expand_table(t)){
@@ -74,6 +92,16 @@ cap_t *cap_create_p(process_t *p, enum cap_type type){
 	t->first_free_cap.id = c->info.free.next.id;
 	c->kernel.type = type;
 	c->id.split.version++;
+	return c;
+}
+
+cap_t *cap_create_p(process_t *p, enum cap_type type){
+	if(p == NULL){
+		return NULL;
+	}
+	lock_caps(p);
+	cap_t *c = take_cap(p->caps, type);
+	unlock_caps(p);
 	return c;
 }
 
@@ -95,7 +123,7 @@ cap_t *cap_find(process_t *p, cap_id cap){
 	return c;
 }
 
-bool cap_delete(process_t *p, cap_id cap){
+static bool put_cap(process_t *p, cap_id cap){
 	cap_table_t *t = p->caps;
 	cap_t *c = cap_find(p, cap);
 	if(c == NULL){
@@ -116,6 +144,13 @@ bool cap_delete(process_t *p, cap_id cap){
 	return true;
 }
 
+bool cap_delete(process_t *p, cap_id cap){
+	lock_caps(p);
+	bool deleted = put_cap(p, cap);
+	unlock_caps(p);
+	return deleted;
+}
+
 // The process that a cap can give things to (its own, or an ipc cap's other end)
 static process_t *get_other_process(process_t *p, cap_id cap){
 	cap_t *c = cap_find(p, cap);
@@ -125,9 +160,12 @@ static process_t *get_other_process(process_t *p, cap_id cap){
 	switch(c->kernel.type){
 		case process_cap_t:
 			return c->info.process;
-		case ipc_cap_t:
+		case ipc_cap_t: ;
 			// (NULL if it's gone)
-			return c->info.ico->proc[!ipc_object_end(c->info.ico, p, cap)];
+			while(lock_grab(&c->info.ico->lock)) wait();
+			process_t *other = c->info.ico->proc[!ipc_object_end(c->info.ico, p, cap)];
+			lock_release(&c->info.ico->lock);
+			return other;
 		default:
 			debug_printf("TYPE NOT IMPLEMENTED (%i,0x%x)\n", c->kernel.type, cap.id);
 			return NULL;
@@ -141,12 +179,19 @@ bool cap_create_us(cap_id cap, pointer caps, enum cap_type type){
 		debug_printf("Cannot create cap of this type\n");
 		return false;
 	}
-	process_t *proc[2] = { running_proc(), get_other_process(running_proc(), cap) };
+	process_t *me = running_proc();
+	lock_caps(me);
+	process_t *proc[2] = { me, get_other_process(me, cap) };
+	unlock_caps(me);
+	if(proc[1] == NULL){
+		return false;
+	}
 	cap_id ids[2];
 	void *object = NULL;
 	int made;
+	lock_both_caps(proc[0], proc[1]);
 	for(made = 0; made < 2; made++){
-		cap_t *c = cap_create_p(proc[made], type);
+		cap_t *c = take_cap(proc[made]->caps, type);
 		if(c == NULL){
 			break;
 		}
@@ -163,13 +208,14 @@ bool cap_create_us(cap_id cap, pointer caps, enum cap_type type){
 	// (not until now, as making a cap can move the table)
 	for(int i = 0; i < made; i++){
 		if(object == NULL){
-			cap_delete(proc[i], ids[i]);
+			put_cap(proc[i], ids[i]);
 		}else if(type == ipc_cap_t){
 			cap_find(proc[i], ids[i])->info.ico = object;
 		}else{
 			cap_find(proc[i], ids[i])->info.imo = object;
 		}
 	}
+	unlock_both_caps(proc[0], proc[1]);
 	if(object == NULL){
 		return false;
 	}

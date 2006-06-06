@@ -12,6 +12,7 @@ typedef struct ipc_cap_object_s {
 	struct process_s *proc[2]; // which 2 processes use this object
 	struct thread_s *thread[2]; // which threads are waiting for this object
 	cap_id cap[2]; // what the capid's are in each process
+	lock_t lock; // (grab an end's cap table first, so that it isn't freed meanwhile)
 } ipc_cap_object_t;
 
 typedef struct ipmm_cap_object_s { // object that caps store about ipmm
@@ -28,7 +29,7 @@ ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], struct process_s *proc[2])
 
 // Which end of it a process's cap is, or -1
 int ipc_object_end(ipc_cap_object_t *ico, struct process_s *p, cap_id cap);
-// An end's cap is gone. It's freed when they both are
+// An end's cap is gone (and its cap table is locked). It's freed when they both are
 void ipc_object_close(ipc_cap_object_t *ico, int side);
 
 // Send a message. false if the other end is gone, or has no room for it
