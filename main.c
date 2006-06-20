@@ -15,7 +15,8 @@ static void thread(thread_t * t){
 		debug_printf("cap_create_us FAILED\n");
 	}
 	debug_printf("In thread %p, caps are 0x%x and 0x%x\n", (void *)t, my_caps[0].id, my_caps[1].id);
-	char data[3] = "ab";
+	// Say which cap it comes from (they are the same in both processes)
+	char data[3] = { (char)('a' + my_caps[0].split.index), (char)('b' + my_caps[1].split.index), '\0' };
 	if(!ipc_reply(my_caps[0], (pointer)data, sizeof(data))){
 		debug_printf("ipc_reply FAILED\n");
 	}

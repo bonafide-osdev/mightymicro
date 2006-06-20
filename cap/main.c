@@ -225,9 +225,40 @@ bool cap_create_us(cap_id cap, pointer caps, enum cap_type type){
 }
 
 cap_id cap_move(cap_id cap_donate, cap_id cap_to){
-	(void)cap_donate;
-	(void)cap_to;
-	return (cap_id){ 0 }; // (not written yet)
+	process_t *me = running_proc();
+	cap_id new_id = { 0 };
+	lock_caps(me);
+	process_t *to = get_other_process(me, cap_to);
+	unlock_caps(me);
+	if(to == NULL){
+		return new_id;
+	}
+	lock_both_caps(me, to);
+	cap_t *don = cap_find(me, cap_donate);
+	if(don == NULL || (don->kernel.type != process_cap_t && don->kernel.type != ipc_cap_t)){
+		if(don != NULL) debug_printf("cap_move: CANT MOVE TYPE %i yet\n", don->kernel.type);
+		unlock_both_caps(me, to);
+		return new_id;
+	}
+	cap_t moving = *don; // (a copy, as take_cap can move the table)
+	cap_t *new = take_cap(to->caps, moving.kernel.type);
+	if(new != NULL){
+		new_id = new->id;
+		new->info = moving.info;
+		if(moving.kernel.type == ipc_cap_t){
+			// it's still the same end, with what's waiting for it
+			ipc_cap_object_t *ico = moving.info.ico;
+			while(lock_grab(&ico->lock)) wait();
+			int side = ipc_object_end(ico, me, cap_donate);
+			ico->proc[side] = to;
+			ico->cap[side] = new_id;
+			lock_release(&ico->lock);
+			cap_find(me, cap_donate)->info.ico = NULL;
+		}
+		put_cap(me, cap_donate);
+	}
+	unlock_both_caps(me, to);
+	return new_id;
 }
 
 bool cap_destroy(cap_id cap){

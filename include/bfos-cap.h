@@ -68,6 +68,8 @@ __BEGINC
 // Make an ipc or ipmm cap for us, and its other end for the process that cap
 // is for. caps is a cap_id[2]: ours, then theirs
 bool cap_create_us(cap_id cap, pointer caps, enum cap_type type);
+// Give one of our caps (cap_donate) to the process that cap_to is for. Returns
+// the id it has there: ours is gone
 cap_id cap_move(cap_id cap_donate, cap_id cap_to);
 bool cap_destroy(cap_id cap);
 
