@@ -65,7 +65,6 @@ pointer paddr_page(pointer vaddr){
 }
 
 // Threads are switched with ucontext. (svn used GNU Pth, which isn't kept up)
-#define STACK_SIZE 0x10000
 
 static void thread_main(unsigned thread, unsigned start){
 	((void (*)(thread_t *))start)((thread_t *)thread);
@@ -79,16 +78,13 @@ static void thread_main(unsigned thread, unsigned start){
 	switch_to_thread(next);
 }
 
-bool arch_thread_create(thread_t *thread, void (*start)(thread_t *), pointer stack){
-	(void)stack;
+bool arch_thread_create(thread_t *thread, void (*start)(thread_t *), pointer stack, size_t size){
 	ucontext_t *context = &thread->arch.context;
-	void *s = malloc(STACK_SIZE);
-	if(s == NULL || getcontext(context) != 0){
-		free(s);
+	if(getcontext(context) != 0){
 		return false;
 	}
-	context->uc_stack.ss_sp = s;
-	context->uc_stack.ss_size = STACK_SIZE;
+	context->uc_stack.ss_sp = (void *)stack;
+	context->uc_stack.ss_size = size;
 	context->uc_link = NULL;
 	makecontext(context, (void (*)(void))thread_main, 2, (unsigned)thread, (unsigned)start);
 	return true;

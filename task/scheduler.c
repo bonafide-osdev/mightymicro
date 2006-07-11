@@ -12,7 +12,7 @@ void yield_to_queue(queue_t * queue)
 	thread_t * next = pick_thread(&runnable_queue);
 	
 	if (next) {
-		add_thread(running_thread(), queue);
+		if (queue) add_thread(running_thread(), queue);
 		switch_to_thread(next);
 		set_address_space(running_proc());
 	}

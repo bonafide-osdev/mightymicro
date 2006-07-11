@@ -8,6 +8,9 @@
 #define WRITABLE 1
 #define PRESENT 2
 
+// Enough for the C library
+#define STACK_SIZE 0x10000
+
 #include <string.h>
 #include <ucontext.h>
 
@@ -33,7 +36,7 @@ __C pointer paddr_page(pointer vaddr);
 
 struct process_s;
 struct thread_s;
-__C bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s *), pointer stack);
+__C bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s *), pointer stack, size_t size);
 
 __C void set_address_space(struct process_s * process);
 

@@ -76,7 +76,8 @@ int main(void){
 		return 1;
 	}
 	for(int i = 0; i < 10; i++){
-		thread_t * t = thread_create((i & 1) ? p2 : p1, thread, 0);
+		pointer stack = mm_valloc(STACK_SIZE);
+		thread_t * t = (stack == 0) ? NULL : thread_create((i & 1) ? p2 : p1, thread, stack, STACK_SIZE);
 		if(t == NULL){
 			debug_printf("couldn't make thread %i\n", i);
 			return 1;

@@ -85,6 +85,8 @@ __C void add_thread(thread_t * thread, queue_t * to);
 
 // Make a thread sleep until a certain time.
 // The thread must not be on a queue already.
+// This doesn't switch to another thread - if "thread" could be
+// the running thread, use yield_to_queue(NULL) afterwards.
 __C void sleep_thread(thread_t * thread, time_t time);
 
 // Add a thread to another queue, using its thread->entry.priority as the
@@ -97,6 +99,7 @@ __C void sched_tick(void);
 // Switch to another thread, and add the currently running
 // thread to a queue. The function will block until the thread
 // is scheduled again.
+// If queue is NULL, the thread won't be added to a queue.
 __C void yield_to_queue(queue_t * queue);
 // Switch to another thread and make this thread runnable.
 __C void yield(void);
@@ -105,7 +108,7 @@ extern queue_t runnable_queue;
 
 __C process_t *process_create(void);
 
-__C thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack);
+__C thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack, size_t size);
 
 // (for syscalls)
 __C bool thread_pause(cap_id cap);

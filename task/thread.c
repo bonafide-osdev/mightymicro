@@ -5,7 +5,7 @@
 
 #include "bfos-all.h"
 
-thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack){
+thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack, size_t size){
 	thread_t *t = (thread_t *)mm_malloc(sizeof(thread_t));
 	if(t == NULL) return NULL;
 
@@ -19,7 +19,7 @@ thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack){
 	t->entry.queue = NULL;
 	t->entry.null_path_length = 1;
 
-	if(!arch_thread_create(t, start, stack)){
+	if(!arch_thread_create(t, start, stack, size)){
 		mm_free((pointer)t);
 		return NULL;
 	}
