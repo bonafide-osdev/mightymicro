@@ -18,6 +18,7 @@ process_t *process_create(void){
 		return NULL;
 	}
 	memset((void *)p->vmc_page, 0, map_size);
+	lock_init(&p->vmc_lock);
 
 	while(lock_grab(&system.process_l)) ;
 	p->prev = NULL;

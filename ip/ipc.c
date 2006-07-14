@@ -131,3 +131,7 @@ size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block){
 	lock_release(&ico->lock);
 	return len;
 }
+
+size_t ipc_send(cap_id *cap, pointer message, size_t size){
+	return ipc_reply(*cap, message, size) ? ipc_recv(cap, message, size, true) : 0;
+}

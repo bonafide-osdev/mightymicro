@@ -57,6 +57,7 @@ typedef struct process_s {
 	enum proc_priority priority; // my priority
 	thread_t *thread; // my threads
 	pointer vmc_page; // page which contains the virtual memory usage map
+	lock_t vmc_lock;
 	cap_table_t *caps;
 
 	// This process's place in the list of processes.

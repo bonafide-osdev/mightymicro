@@ -37,4 +37,6 @@ bool ipc_reply(cap_id cap, pointer out, size_t sout);
 // Receive up to sin bytes from c (or if it's 0, from any cap: c is set to
 // which). Returns how many
 size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block);
+// Send a message, and get the answer in its place
+size_t ipc_send(cap_id *cap, pointer message, size_t size);
 __ENDC

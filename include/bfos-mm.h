@@ -11,4 +11,12 @@ bool mm_virt_init(void);
 pointer mm_valloc(size_t len); // whole pages
 pointer mm_malloc(size_t len); // (not whole pages)
 void mm_free(pointer address); // (from mm_malloc)
+
+// user-mode stuff: the running process's memory (which isn't mapped)
+pointer vus_alloc(size_t size); // 0 if there's no room for it
+bool vus_falloc(pointer start, size_t size); // at start: false if it's in use
+void vus_free(pointer address, size_t size);
 __ENDC
+
+// Are these all user addresses ?
+#define check_addr(X,A) ((A) > 0 && (X) >= system.u_virt_start && (X) < system.u_virt_stop && (A) <= system.u_virt_stop - (X))
