@@ -8,6 +8,10 @@
 // (with what mm_malloc adds, a page)
 #define IPC_BUFFER 4080
 
+bool ipc_init(void){
+	return true;
+}
+
 ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]){
 	ipc_cap_object_t *ico = (ipc_cap_object_t *)mm_malloc(sizeof(ipc_cap_object_t));
 	if(ico == NULL){

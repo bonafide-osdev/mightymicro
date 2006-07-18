@@ -39,4 +39,13 @@ bool ipc_reply(cap_id cap, pointer out, size_t sout);
 size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block);
 // Send a message, and get the answer in its place
 size_t ipc_send(cap_id *cap, pointer message, size_t size);
+
+// Shared memory. (The addresses are of where to put each detail)
+bool ipmm_details(cap_id cap, pointer address, pointer size, pointer endian);
+bool ipmm_update(cap_id cap);
+bool ipmm_destroy(cap_id cap);
+
+bool ip_init(void);
+bool ipc_init(void);
+bool ipmm_init(void);
 __ENDC
