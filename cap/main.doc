@@ -1,0 +1,81 @@
+Capabilities
+
+Overview: 
+designed to over come serveral security concerned raised in the first kernel version
+specifically, problems with programs randomly ipc'ing programs just to flood them, and to assist auth in controlling who can do what to a process
+
+Initilization: cap_init
+(single system) None required
+(distributed system) A place to store capabilities that refer to remote systems with relevant details (eg: remote target, type, etc)
+
+Local Functions:
+bool cap_expand_table(cap_table_t *t):
+	used to expand a given cap_table by a page and automatically setup the correct linking for free caps
+FAULTS:	doesnt have an upper bounds on how many caps a table can have, assuming that page mapping worked, the old table's addresses arent used again
+CHECKS: if mm_valloc was successful (the old table is still good if not)
+SPEED: ~ O(num table pages + PAGE_SIZE/sizeof(cap_t))
+
+static process_t *get_other_process(process_t *p, cap_id cap):
+	finds the process_t pointer from given cap of p's, determines it based on type
+FAULTS: (none)
+CHECKS: if the cap is valid, if its the right type
+SPEED: 	O(1)
+LOCKING: p's cap table must be locked, locks the ipc object while it looks at it
+
+static cap_t *take_cap(cap_table_t *t, enum cap_type type), static bool put_cap(process_t *p, cap_id cap):
+	what cap_create_p and cap_delete do, once the cap table is locked
+
+Exported Functions:
+cap_table_t *cap_create_table():
+	creates a storage location for a list of caps and sets up the lock
+FAULTS: (none)
+CHECKS: if mm_malloc successfully got a place for the cap table, if cap_expand_table was successful
+SPEED: ~ O(1)
+
+cap_t *cap_create_p(process_t *p, enum cap_type type):
+	creates a cap inside a given process of type type, automatically expands the cap_table if they are all used
+FAULTS: (none)
+CHECKS: if the given process isnt NULL, if there are any caps left in the table
+SPEED: normally 0(1), worst is same as cap_expand_table
+LOCKING: grab/release the cap_tables lock
+
+cap_t *cap_create(enum cap_type type):
+	creates of a cap of type type in the current process
+FAULTS: relies on cap_create_p to check if the process is valid (acceptable)
+CHECKS: if the running_thread isnt NULL
+SPEED: 	same as cap_create_p
+LOCKING: would block cap_create_p, so not done
+
+cap_t *cap_find(process_t *p, cap_id cap):
+	the cap with this cap_id, NULL if there isnt one
+CHECKS: if the version supplied is correct, if the index is in range, if the cap is in use
+SPEED: 	O(1)
+LOCKING: p's cap table must be locked, for as long as the pointer is used (the table can move)
+
+bool cap_delete(process_t *p , cap_id cap):
+	deletes given cap_id from the given process's list, and closes its end if its an ipc cap. A cap whose versions are used up is never used again
+FAULTS: (none)
+CHECKS: (as cap_find)
+SPEED: 	O(1)
+LOCKING: grab/release the cap table lock
+
+bool cap_create_us( cap_id cap  , pointer caps , enum cap_type ct):
+	creates a cap of given type (atm only ipc or ipmm) in the process that is associated with the given cap, stores the 2 new cap_ids in the address in caps
+FAULTS: does not check that caps is in user space
+CHECKS: checks if the required ct is ipc or ipmm, checks if the cap is valid (index && version), the other cap provides a valid process_t pointer, that the new caps are created succesfully, checks that the ip(c/mm)_object_create generates correctly
+SPEED:	O(1) or w/e ip(c/mm)_object_create is
+LOCKING: locks the cap tables in both processes at the same time, locks lowest process_t* first, releases running process then other process (does compensate for both processes being the same)
+
+cap_id cap_move( cap_id cap_donate , cap_id cap_to ):
+	moves cap_donate to the owner of cap_to (atm only ipc, process), an ipc cap keeps the messages that are waiting for it
+FAULTS: (none)
+CHECKS: if both given caps are still valid, if the new cap is succesfully created
+SPEED:	O(1)
+LOCKING: locks the cap tables in the local and remote processes at the same time, locks lowest process_t* first, releases running process then other (does compensate for both processes being the same)
+
+bool cap_destroy( cap_id cap ):
+	destroys a cap in the current process
+FAULTS:	ipmm caps arent shutdown (there cant be any yet)
+CHECKS: if running_thread() is valid, cap_delete checks the cap
+SPEED:	(same as cap_delete)
+LOCKING: (none required)

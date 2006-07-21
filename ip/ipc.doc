@@ -1,0 +1,60 @@
+Inter-Process-Communication
+
+Overview:
+following much review of the ipc mechinisms used in previous kernel revisions I (scott) have come to the conclusion that a model like *nix pipes would be suitable for normal communication
+
+Initilization: ipc_init
+(single system) None Required
+(distributed system) Undetermined (probably nothing needed, or maybe a fake process to handle network ipc)
+
+Local Functions:
+static ipc_cap_object_t *ipc_grab_object(cap_id cap, int *me):
+	given a cap_id it gets the matching ipc_cap_object_t from that caps structure (currently running process), locked, and which end of it we are
+FAULTS: assumes that there is a running thread
+CHECKS: if the cap is valid (cap_find), if its the right type
+SPEED: O(1)
+LOCKING: grab/release the cap table lock, the ico is left locked
+
+static cap_id ipc_find_data():
+	finds a cap (of the currently running process) that has something to receive
+SPEED: O(number of caps)
+LOCKING: grab/release the cap table lock
+
+Exported functions:
+ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]):
+	creates an object for cap_create_us that describes a (2-way) ipc channel
+FAULTS: a constant length (IPC_BUFFER) for ipc message holders
+CHECKS: failed allocations (on ico, and buffers)
+SPEED:	O(1)
+LOCKING: (none required)
+
+int ipc_object_end(ipc_cap_object_t *ico, process_t *p, cap_id cap):
+	which end a process's cap is. Both the process and the cap_id are needed: one process can have both ends, and two processes can have the same cap_id
+SPEED:	O(1)
+LOCKING: ends only change with both the cap table and the ico locked, so either will do
+
+void ipc_object_close(ipc_cap_object_t *ico, int side):
+	closes one end: nothing more can be sent to it, but the other end can still receive what it sent. Frees the object when both are closed
+SPEED:	O(1)
+LOCKING: that end's cap table must be locked, grabs the ico's lock
+
+bool ipc_reply(cap_id cap, pointer out, size_t sout):
+	sends sout bytes from *(out) to the ipc target described by the cap cap
+FAULTS: assumes (possibly incorrectly) that out is valid
+CHECKS: if the cap is valid, if the other end is still there, if it will fit in the buffer
+SPEED:	O(n)
+LOCKING: the ico
+
+size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block):
+	grabs max sin bytes (and puts it in in) from the cap described in c (if this is zero, any cap will do, and c is set to it), returns how many. Messages arent kept apart: like a pipe, its just bytes
+FAULTS: doesnt pause when asked to (block not yet implemented), assumes (possibly incorrectly) that in is valid
+CHECKS: if the cap is valid, if there is any data
+SPEED: O(n), and as ipc_find_data
+LOCKING: the ico
+
+size_t ipc_send(cap_id *cap, pointer message, size_t size):
+	sends an ipc message to given cap, and then if successful it waits for a reply (once ipc_recv does)
+FAULTS: doesnt allow for different size recv to send
+CHECKS: if ipc_reply fails
+SPEED: (ipc_reply + ipc_recv)
+LOCKING: (none required), ipc_reply and ipc_recv do the locking

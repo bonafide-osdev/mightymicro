@@ -262,5 +262,8 @@ cap_id cap_move(cap_id cap_donate, cap_id cap_to){
 }
 
 bool cap_destroy(cap_id cap){
+	if(running_thread() == NULL){
+		return false;
+	}
 	return cap_delete(running_proc(), cap);
 }

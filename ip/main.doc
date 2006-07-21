@@ -1,0 +1,15 @@
+Inter-Process
+
+Overview:
+designed to make communication between 2 processes simple and consistant
+both IPC (inter-process-communcation, similar to *nix pipes) and IPMM (inter-process-memory-mapping, same physical address at the same virtual address in 2 [or more] processes) are used to cover most/all problems created by the other
+
+Initilization: ip_init
+(both) initilize both ipc and ipmm
+determine endian-ness and processor-width
+
+Local Functions:
+(none)
+
+Exported Functions:
+bool ip_init(): starts both
