@@ -8,7 +8,7 @@
 // succeeded and failed.
 int tries, successes, failures;
 
-system_t system;
+define_system
 
 // Allocate as much memory as we can, returning the amount we allocated.
 static test_result full_alloc(size_t size, size_t& total) {

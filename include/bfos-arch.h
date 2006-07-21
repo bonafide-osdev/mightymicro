@@ -12,6 +12,7 @@
 #define STACK_SIZE 0x10000
 
 #include <string.h>
+#include <time.h>
 #include <ucontext.h>
 
 typedef struct arch_system_s {
@@ -41,5 +42,8 @@ __C bool arch_thread_create(struct thread_s * thread, void (*start)(struct threa
 __C void set_address_space(struct process_s * process);
 
 __C void switch_to_thread(struct thread_s * thread);
+
+// There's nothing left to run
+__C void arch_no_threads(void) __attribute__((noreturn));
 
 static inline time_t get_time(void){ return 0; }

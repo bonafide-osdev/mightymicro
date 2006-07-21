@@ -117,3 +117,11 @@ __C bool thread_resume(cap_id cap);
 __C bool thread_sleep(pointer msec);
 __C void thread_delete_self(void);
 __C bool thread_delete(cap_id cap);
+
+// Lock and unlock the queues. They stay locked while threads are switched:
+// the thread that starts to run unlocks them.
+__C void lock_queues(void);
+__C void unlock_queues(void);
+
+// A queue of threads that are ready to be deleted.
+extern queue_t finished_queue;

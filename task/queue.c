@@ -9,11 +9,11 @@
 // but never mind for the moment.
 static lock_t queue_lock;
 
-static void lock_queues(void) {
-	while(lock_grab(&queue_lock));
+void lock_queues(void) {
+	lock_grab(&queue_lock);
 }
 
-static void unlock_queues(void) {
+void unlock_queues(void) {
 	lock_release(&queue_lock);
 }
 
@@ -133,6 +133,7 @@ void primitive_add_thread(thread_t * thread, queue_t * to)
 	
 	// Our thread is already a single-element heap,
 	// so merge it with the queue.
+	assert(!thread->entry.left && !thread->entry.right && !thread->entry.parent);
 	
 	to->heap = merge_heaps(to->heap, &thread->entry);
 	if (to->heap) {

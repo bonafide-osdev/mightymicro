@@ -10,6 +10,8 @@
 
 int tries, successes, failures;
 
+define_system
+
 static unsigned null_path_length(queue_entry_t * q) {
 	if (q) return q->null_path_length;
 	else return 0;

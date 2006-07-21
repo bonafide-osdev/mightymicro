@@ -18,7 +18,7 @@ ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], process_t *proc[2]){
 // Is it one of our ipmm caps ?
 static bool ipmm_check(cap_id cap){
 	process_t *p = running_proc();
-	while(lock_grab(&p->caps->l)) wait();
+	lock_grab(&p->caps->l);
 	cap_t *c = cap_find(p, cap);
 	bool is_ipmm = c != NULL && c->kernel.type == ipmm_cap_t;
 	lock_release(&p->caps->l);

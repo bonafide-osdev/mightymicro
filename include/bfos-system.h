@@ -26,7 +26,7 @@ typedef struct system_s {
 
 extern system_t system;
 
-extern __thread cpu_t *my_cpu;
+extern __thread cpu_t *my_cpu; // (and my_cpu_id: see bfos-lock.h)
 
 #define running_thread() my_cpu->running
 #define running_proc() my_cpu->running->process

@@ -51,8 +51,7 @@ pointer mm_malloc(size_t len){
 	}
 	len = (len + 7) & ~7; // (keep the blocks aligned)
 	pointer start = 0;
-	while(lock_grab(&vk_lock)) 
-		debug_printf("M: wait lock");
+	lock_grab(&vk_lock);
 	struct vblock *t = vk_free , *p = NULL, *n;
 	while(t != NULL && t->size < len){
 		p = t;
@@ -87,7 +86,7 @@ pointer mm_malloc(size_t len){
 }
 
 void mm_free(pointer address){
-	while(lock_grab(&vk_lock)) ;
+	lock_grab(&vk_lock);
 	struct vblock *p = NULL, *t = vk_inuse;
 	while(t != NULL && t->start != address){
 		p = t;

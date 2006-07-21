@@ -40,7 +40,7 @@ pointer vus_alloc(size_t size){
 	size_t pages = (system.u_virt_stop - system.u_virt_start) / PAGE_SIZE;
 	size_t wanted = (size - 1) / PAGE_SIZE + 1;
 	pointer found = 0;
-	while(lock_grab(&p->vmc_lock)) wait();
+	lock_grab(&p->vmc_lock);
 	for(size_t page = 0, unused = 0; page < pages; page++){
 		unused = page_used(p, page) ? 0 : unused + 1;
 		if(unused == wanted){
@@ -60,7 +60,7 @@ bool vus_falloc(pointer start, size_t size){
 	}
 	process_t *p = running_proc();
 	bool unused = true;
-	while(lock_grab(&p->vmc_lock)) wait();
+	lock_grab(&p->vmc_lock);
 	for(size_t i = 0; i < count && unused; i++){
 		unused = !page_used(p, page + i);
 	}
@@ -77,7 +77,7 @@ void vus_free(pointer address, size_t size){
 		return;
 	}
 	process_t *p = running_proc();
-	while(lock_grab(&p->vmc_lock)) wait();
+	lock_grab(&p->vmc_lock);
 	set_pages(p, page, count, false);
 	lock_release(&p->vmc_lock);
 }

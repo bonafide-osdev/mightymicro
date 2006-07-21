@@ -24,7 +24,7 @@ thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack, 
 		return NULL;
 	}
 
-	while(lock_grab(&system.process_l)) ;
+	lock_grab(&system.process_l);
 	t->next = p->thread;
 	t->prev = NULL;
 	if(t->next) t->next->prev = t;
@@ -49,7 +49,8 @@ bool thread_sleep(pointer msec){
 }
 
 void thread_delete_self(void){
-	debug_printf("NOT IMPLEMENTED\n");
+	yield_to_queue(&finished_queue);
+	arch_no_threads(); // (it only comes back if there's nothing else to run)
 }
 
 bool thread_delete(cap_id cap){

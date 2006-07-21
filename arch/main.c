@@ -67,15 +67,16 @@ pointer paddr_page(pointer vaddr){
 // Threads are switched with ucontext. (svn used GNU Pth, which isn't kept up)
 
 static void thread_main(unsigned thread, unsigned start){
+	unlock_queues(); // (locked by the thread that switched to this one)
+	set_address_space(running_proc());
 	((void (*)(thread_t *))start)((thread_t *)thread);
-	// It's over (its stack is still in use, so it's left as it is). When
-	// there's nothing more to run, so is the kernel
-	thread_t *next = pick_thread(&runnable_queue);
-	if(next == NULL){
-		debug_printf("No threads left to run\n");
-		exit(0);
-	}
-	switch_to_thread(next);
+	thread_delete_self();
+}
+
+// Nothing can happen to make one runnable, so it's all over
+void arch_no_threads(void){
+	debug_printf("No threads left to run\n");
+	exit(0);
 }
 
 bool arch_thread_create(thread_t *thread, void (*start)(thread_t *), pointer stack, size_t size){
@@ -94,7 +95,8 @@ void set_address_space(process_t *process){
 	(void)process;
 }
 
-// Returns when something switches back to the thread that called it
+// Returns when something switches back to the thread that called it. (The queues
+// are locked)
 void switch_to_thread(thread_t *thread){
 	thread_t *last = running_thread();
 	running_thread() = thread;

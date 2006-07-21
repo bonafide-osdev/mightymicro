@@ -3,92 +3,87 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-// Declare it as lock_t foo, and call lock_init(&foo) before using it
-
-#include <semaphore.h>
 #include <assert.h>
 
-#define LOCK_INITED 0xdeadbeef
-
-typedef struct {
-	unsigned is_inited; // LOCK_INITED once it is
-	sem_t sem; // 1 when it's free
-} lock_t;
-
-static inline void lock_init(lock_t * l) {
-	sem_init(&l->sem, false, 1);
-	l->is_inited = LOCK_INITED;
+// Wait for a while
+// (to wait for a lock to be released, for example).
+static inline void long_wait(void) {
+	int i;
+	for (i = 0; i < 128; i++) __asm__ volatile("nop");
 }
 
-// lock_grab(&foo): 0 if we have it now
-static inline int lock_grab(lock_t * l) {
-	assert(l->is_inited == LOCK_INITED);
-	return sem_trywait(&l->sem);
+// Wait for a very small amount of time
+// (to reduce bus contention, for example).
+static inline void short_wait(void) {
+	__asm__ volatile("pause");
 }
 
-// lock_release(&foo)
-static inline int lock_release(lock_t * l) {
-	assert(l->is_inited == LOCK_INITED);
-	return sem_post(&l->sem);
-}
-
-static inline void delay(void) {
-        int i;
-        for (i = 0; i < 1000; i++) __asm__ volatile("nop");
-}
-
-// An atomic_t can be atomic incremented and so on.
-// It has to be at least as big as a pointer.
-typedef volatile unsigned int atomic_t;
-typedef unsigned int atomic_r_t;
+// An atomic_t can be atomically incremented and so on.
+typedef unsigned int atomic_t;
 #define MAX_ATOMIC_T MAX_UNSIGNED
 
-static inline void ** atomic_to_ptr(atomic_t * t) { return (void **)t; }
-static inline atomic_t * ptr_to_atomic(void ** p) { return (atomic_t *)p; }
-
-// Get the value of an atomic_t.
-static inline atomic_r_t atomic_read(atomic_t * t) { return *t; }
-
-// Set the value of an atomic_t.
-static inline void atomic_write(atomic_t * t, unsigned val) { *t = val; }
-
-// Increase the value of an atomic_t and return the original value.
-static inline atomic_r_t atomic_add_old(atomic_t * t, unsigned val) {
-        __asm__ volatile("lock xaddl %0, %1" : "=r"(val), "+m"(*t) : "0"(val) : "cc", "memory");
-        return val;
+// Get the value of an atomic_t
+// (atomically return *t).
+static inline atomic_t atomic_read(volatile atomic_t * t) {
+	atomic_t val = *t;
+	__asm__ volatile("" : : : "memory"); // (nothing after this is done first)
+	return val;
 }
 
-// Increase the value of an atomic_t and return the new value.
-static inline atomic_r_t atomic_add(atomic_t * t, unsigned val) {
-        return atomic_add_old(t, val) + val;
+// Set the value of an atomic_t
+// (atomically set *t = val).
+static inline void atomic_write(volatile atomic_t * t, atomic_t val) {
+	__asm__ volatile("" : : : "memory"); // (nothing before this is left until after)
+	*t = val;
 }
 
-static inline atomic_r_t atomic_inc(atomic_t * t) {
-        return atomic_add(t, 1);
+// Increase the value of an atomic_t and return the original value
+// (atomically do atomic_t r = *t; *t += val; return r).
+static inline atomic_t atomic_add_old(volatile atomic_t * t, atomic_t val) {
+	__asm__ volatile("lock xaddl %0, %1" : "=r"(val), "+m"(*t) : "0"(val) : "cc", "memory");
+	return val;
 }
 
-static inline atomic_r_t atomic_sub(atomic_t * t, unsigned val) {
-        return atomic_add(t, (unsigned)(-(signed)val));
+// Increase the value of an atomic_t and return the new value
+// (atomically do *t += val; return *t).
+static inline atomic_t atomic_add(volatile atomic_t * t, atomic_t val) {
+	return atomic_add_old(t, val) + val;
 }
 
-// Wait for a very small amount of time.
-static inline void wait(void) {
-        __asm__ volatile("pause");
+// Decrease the value of an atomic_t
+// (atomically do *t -= val; return *t).
+static inline atomic_t atomic_sub(volatile atomic_t * t, atomic_t val) {
+	return atomic_add(t, -val);
 }
 
-// Atomically compare *dest with cmp. If they're equal,
-// set *dest = src. Then return the old value of *dest.
-// (this is 486-only)
-static inline atomic_r_t compare_and_swap(atomic_t * dest, atomic_t cmp,
-        atomic_t src)
+// Increment an atomic_t
+// (atomically return ++(*t)).
+static inline atomic_t atomic_inc(volatile atomic_t * t) {
+	return atomic_add(t, 1);
+}
+
+// Decrement an atomic_t
+// (atomically return --(*t)).
+static inline atomic_t atomic_dec(volatile atomic_t * t) {
+	return atomic_sub(t, 1);
+}
+
+// Atomically do
+//   atomic_t r = *dest;
+//   if (*dest == cmp)
+//     *dest = src;
+//   return r
+// (this is 486-only).
+static inline atomic_t compare_and_swap(volatile atomic_t * dest,
+	atomic_t cmp, atomic_t src)
 {
-        atomic_t result;
-        // If *dest == cmp, we'll end up with cmp in eax,
-        // which is the old value of dest.
-        // If *dest != cmp, *dest will go into eax.
-        __asm__ volatile("lock cmpxchgl %2, %1" : "=a"(result), "+m"(*dest) :
-                        "r"(src), "0"(cmp) : "cc", "memory");
-        return result;
+	atomic_t result;
+	// If *dest == cmp, we'll end up with cmp in eax,
+	// which is the old value of dest.
+	// If *dest != cmp, *dest will go into eax.
+	__asm__ volatile("lock cmpxchgl %2, %1" : "=a"(result), "+m"(*dest) :
+		"r"(src), "0"(cmp) : "cc", "memory");
+	return result;
 }
 
 // Atomic counters.
@@ -97,26 +92,64 @@ static inline atomic_r_t compare_and_swap(atomic_t * dest, atomic_t cmp,
 
 // Get a new ID without checking for overflow
 // (some things can handle the counter overflowing).
-static inline atomic_r_t unchecked_new_id(atomic_t * c)
+static inline atomic_t unchecked_new_id(volatile atomic_t * c)
 {
-        return atomic_add_old(c, 1);
+	return atomic_add_old(c, 1);
 }
 
 // Get a new ID and check for overflow.
 // You should probably try to handle overflow instead of calling this
 // if a user program could make the counter overflow in a reasonable time.
-static inline atomic_r_t checked_new_id(atomic_t * c)
+static inline atomic_t checked_new_id(volatile atomic_t * c)
 {
-        atomic_t result = unchecked_new_id(c);
-//      assert(result + 1 != 0, "Counter has overflowed");
-        return result;
+	atomic_t result = unchecked_new_id(c);
+	assert(result + 1 != 0);
+	return result;
 }
 
 // Get a new ID, but don't use skip as an ID.
-static inline atomic_r_t skip_new_id(atomic_t * c, atomic_t skip) {
-        atomic_t result;
-        do {
-                result = unchecked_new_id(c);
-        } while (result == skip);
-        return result;
+static inline atomic_t skip_new_id(volatile atomic_t * c, atomic_t skip) {
+	atomic_t result;
+	do {
+		result = unchecked_new_id(c);
+	} while (result == skip);
+	return result;
+}
+
+// A recursive lock. Call lock_init before using it.
+typedef struct lock_s {
+	atomic_t holder; // a CPU id, or MAX_ATOMIC_T when it's not held
+	atomic_t count; // how many times the holder has grabbed it
+} lock_t;
+
+// (each CPU has its own)
+extern __thread atomic_t my_cpu_id;
+
+static inline void lock_init(lock_t * l) {
+	l->holder = MAX_ATOMIC_T;
+	l->count = 0;
+}
+
+static inline void lock_grab(lock_t * l) {
+	// See if we already hold the lock first,
+	// as compare_and_swap could be expensive.
+	if (atomic_read(&l->holder) != my_cpu_id) {
+		do {
+			// Read the lock normally at first until it seems to be
+			// free, to avoid contention on the bus.
+			while (atomic_read(&l->holder) != MAX_ATOMIC_T)
+				long_wait();
+			// It seems to be free. Try to grab it.
+		} while (compare_and_swap(&l->holder, MAX_ATOMIC_T, my_cpu_id) != MAX_ATOMIC_T);
+	}
+	// (nobody else touches this while we hold it)
+	l->count++;
+}
+
+static inline void lock_release(lock_t * l) {
+	assert(atomic_read(&l->holder) == my_cpu_id);
+	assert(l->count > 0);
+
+	if (--l->count == 0)
+		atomic_write(&l->holder, MAX_ATOMIC_T);
 }

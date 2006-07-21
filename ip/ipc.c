@@ -49,7 +49,7 @@ int ipc_object_end(ipc_cap_object_t *ico, process_t *p, cap_id cap){
 }
 
 void ipc_object_close(ipc_cap_object_t *ico, int side){
-	while(lock_grab(&ico->lock)) wait();
+	lock_grab(&ico->lock);
 	ico->proc[side] = NULL;
 	ico->thread[side] = NULL;
 	ico->buff_size[side] = 0; // (what it sent can still be received)
@@ -67,11 +67,11 @@ void ipc_object_close(ipc_cap_object_t *ico, int side){
 static ipc_cap_object_t *ipc_grab_object(cap_id cap, int *me){
 	process_t *p = running_proc();
 	ipc_cap_object_t *ico = NULL;
-	while(lock_grab(&p->caps->l)) wait();
+	lock_grab(&p->caps->l);
 	cap_t *c = cap_find(p, cap);
 	if(c != NULL && c->kernel.type == ipc_cap_t){
 		ico = c->info.ico;
-		while(lock_grab(&ico->lock)) wait();
+		lock_grab(&ico->lock);
 		*me = ipc_object_end(ico, p, cap);
 	}
 	lock_release(&p->caps->l);
@@ -102,7 +102,7 @@ bool ipc_reply(cap_id cap, pointer out, size_t sout){
 static cap_id ipc_find_data(void){
 	process_t *p = running_proc();
 	cap_id found = { 0 };
-	while(lock_grab(&p->caps->l)) wait();
+	lock_grab(&p->caps->l);
 	for(u32 i = 0; i < p->caps->size && found.id == 0; i++){
 		cap_t *c = &p->caps->table[i];
 		if(c->kernel.type == ipc_cap_t && c->info.ico->buff_size[ipc_object_end(c->info.ico, p, c->id)] > 0){

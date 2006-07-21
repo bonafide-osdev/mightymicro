@@ -20,7 +20,7 @@ process_t *process_create(void){
 	memset((void *)p->vmc_page, 0, map_size);
 	lock_init(&p->vmc_lock);
 
-	while(lock_grab(&system.process_l)) ;
+	lock_grab(&system.process_l);
 	p->prev = NULL;
 	p->next = system.process;
 	if(p->next) p->next->prev = p;

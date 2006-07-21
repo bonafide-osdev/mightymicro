@@ -61,7 +61,7 @@ cap_table_t *cap_create_table(void){
 }
 
 static void lock_caps(process_t *p){
-	while(lock_grab(&p->caps->l)) wait();
+	lock_grab(&p->caps->l);
 }
 
 static void unlock_caps(process_t *p){
@@ -162,7 +162,7 @@ static process_t *get_other_process(process_t *p, cap_id cap){
 			return c->info.process;
 		case ipc_cap_t: ;
 			// (NULL if it's gone)
-			while(lock_grab(&c->info.ico->lock)) wait();
+			lock_grab(&c->info.ico->lock);
 			process_t *other = c->info.ico->proc[!ipc_object_end(c->info.ico, p, cap)];
 			lock_release(&c->info.ico->lock);
 			return other;
@@ -248,7 +248,7 @@ cap_id cap_move(cap_id cap_donate, cap_id cap_to){
 		if(moving.kernel.type == ipc_cap_t){
 			// it's still the same end, with what's waiting for it
 			ipc_cap_object_t *ico = moving.info.ico;
-			while(lock_grab(&ico->lock)) wait();
+			lock_grab(&ico->lock);
 			int side = ipc_object_end(ico, me, cap_donate);
 			ico->proc[side] = to;
 			ico->cap[side] = new_id;

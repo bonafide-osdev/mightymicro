@@ -7,6 +7,7 @@
 
 system_t system;
 __thread cpu_t *my_cpu;
+__thread atomic_t my_cpu_id = 0;
 
 bool system_init(void){
 	system.process = NULL;

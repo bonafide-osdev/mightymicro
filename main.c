@@ -90,6 +90,7 @@ int main(void){
 		}
 		add_thread(t, &runnable_queue);
 	}
+	lock_queues(); // (the thread unlocks them)
 	switch_to_thread(pick_thread(&runnable_queue));
 	return 1; // (it doesn't come back here)
 }

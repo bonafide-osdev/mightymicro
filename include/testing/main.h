@@ -7,6 +7,12 @@
 
 extern int tries, successes, failures;
 
+// What the parts of the kernel being tested use
+#define define_system \
+	system_t system; \
+	__thread cpu_t * my_cpu; \
+	__thread atomic_t my_cpu_id;
+
 #define system we_dont_want_to_define_system
 #include <iostream>
 #undef system
