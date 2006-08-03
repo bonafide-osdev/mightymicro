@@ -13,11 +13,13 @@ thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack, 
 	t->paused = false;
 	t->process = p;
 	t->times_scheduled = 0; // not yet run
+	t->exit_queue = &runnable_queue;
 	t->entry.left = NULL;
 	t->entry.right = NULL;
 	t->entry.parent = NULL;
 	t->entry.queue = NULL;
 	t->entry.null_path_length = 1;
+	t->entry.priority.scalar = 0;
 
 	if(!arch_thread_create(t, start, stack, size)){
 		mm_free((pointer)t);
@@ -49,8 +51,7 @@ bool thread_sleep(pointer msec){
 }
 
 void thread_delete_self(void){
-	yield_to_queue(&finished_queue);
-	arch_no_threads(); // (it only comes back if there's nothing else to run)
+	wait_on(&finished_queue);
 }
 
 bool thread_delete(cap_id cap){

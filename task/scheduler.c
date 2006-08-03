@@ -8,22 +8,43 @@
 queue_t runnable_queue = {0};
 queue_t finished_queue = {0};
 
-void yield_to_queue(queue_t * queue)
+void yield(void)
 {
-	// We lock the queues, and then switch to the next thread.
-	// The next thread has to unlock the queues again.
-	// So e.g. newly initialised threads must unlock the
-	// queues too, and when we get control again we have
-	// to unlock the queues.
+	thread_t * me = running_thread();
 	lock_queues();
 	thread_t * next = pick_thread(&runnable_queue);
-	
 	if (next) {
-		if (queue) add_thread(running_thread(), queue);
+		primitive_add_thread(me, me->exit_queue);
 		switch_to_thread(next);
-		set_address_space(running_proc());
+		// (we've been picked again)
+	} else if (me->exit_queue != &runnable_queue) {
+		// Out of threads to run.
+		arch_no_threads();
 	}
+	finish_context_switch();
+}
+
+void finish_context_switch(void)
+{
+	thread_t * me = running_thread();
+	me->exit_queue = &runnable_queue;
+	me->entry.priority = make_priority(me->process->priority);
+	set_address_space(me->process);
 	unlock_queues();
 }
 
-void yield(void) { yield_to_queue(&runnable_queue); }
+void wait_on_yield(queue_t * queue)
+{
+	running_thread()->exit_queue = queue;
+}
+
+void set_priority_on_yield(union queue_priority priority)
+{
+	running_thread()->entry.priority = priority;
+}
+
+void wait_on(queue_t * queue)
+{
+	wait_on_yield(queue);
+	yield();
+}

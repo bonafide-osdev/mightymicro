@@ -7,10 +7,12 @@
 
 static queue_t sleep_queue = {0};
 
-void sleep_thread(thread_t * thread, time_t time)
+void sleep_until(time_t time)
 {
-	thread->entry.priority.scalar = (u64)time;
-	primitive_add_thread(thread, &sleep_queue);
+	union queue_priority priority;
+	priority.scalar = (u64)time; // (the first to wake up is the first in the queue)
+	set_priority_on_yield(priority);
+	wait_on(&sleep_queue);
 }
 
 void sched_tick(void){ // one tick goes by
@@ -24,6 +26,6 @@ void sched_tick(void){ // one tick goes by
 			add_thread(thread, &runnable_queue);
 			
 	if (thread)
-		// This one shouldn't be woken up yet.
-		sleep_thread(thread, thread->entry.priority.scalar);
+		// This one shouldn't be woken up yet. (It keeps its priority, which is its time)
+		primitive_add_thread(thread, &sleep_queue);
 }

@@ -67,8 +67,7 @@ pointer paddr_page(pointer vaddr){
 // Threads are switched with ucontext. (svn used GNU Pth, which isn't kept up)
 
 static void thread_main(unsigned thread, unsigned start){
-	unlock_queues(); // (locked by the thread that switched to this one)
-	set_address_space(running_proc());
+	finish_context_switch();
 	((void (*)(thread_t *))start)((thread_t *)thread);
 	thread_delete_self();
 }

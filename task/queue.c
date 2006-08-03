@@ -143,13 +143,18 @@ void primitive_add_thread(thread_t * thread, queue_t * to)
 	unlock_queues();
 }
 
+union queue_priority make_priority(u32 priority)
+{
+	union queue_priority result;
+	result.fields.priority = priority;
+	result.fields.id = atomic_add_old(&queue_id, 1);
+	return result;
+}
+
 void add_thread_with_priority(thread_t * thread, queue_t * to,
 	u32 priority)
 {
-	unsigned id = atomic_add_old(&queue_id, 1);
-
-	thread->entry.priority.fields.priority = priority;
-	thread->entry.priority.fields.id = id;
+	thread->entry.priority = make_priority(priority);
 	primitive_add_thread(thread, to);
 }
 

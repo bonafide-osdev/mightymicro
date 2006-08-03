@@ -38,6 +38,9 @@ typedef struct thread_s {
 	// This must be at the front of struct thread_s,
 	// because we want to cast between thread_t and queue_entry_t.
 	queue_entry_t entry;
+
+	// The queue this thread should go in when it yields.
+	queue_t * exit_queue;
 		
 	// Thread information
 	bool empty;
@@ -80,15 +83,15 @@ __C void unqueue_thread(thread_t * thread);
 __C void add_thread_with_priority(thread_t * thread, queue_t * to,
 	u32 priority);
 	
+// A priority that comes after all the ones there are for the same 32 bits.
+__C union queue_priority make_priority(u32 priority);
+
 // Add a thread to another queue. The thread must not be on a queue already.
 // The thread is added with its usual priority.
 __C void add_thread(thread_t * thread, queue_t * to);
 
-// Make a thread sleep until a certain time.
-// The thread must not be on a queue already.
-// This doesn't switch to another thread - if "thread" could be
-// the running thread, use yield_to_queue(NULL) afterwards.
-__C void sleep_thread(thread_t * thread, time_t time);
+// Sleep until a certain time.
+__C void sleep_until(time_t time);
 
 // Add a thread to another queue, using its thread->entry.priority as the
 // priority.
@@ -97,13 +100,26 @@ __C void primitive_add_thread(thread_t * thread, queue_t * to);
 
 __C void sched_tick(void);
 
-// Switch to another thread, and add the currently running
-// thread to a queue. The function will block until the thread
+// Switch to another thread, and add the current thread
+// to a queue (by default, the runnable_queue -
+// wait_on_yield will change that). It returns when the thread
 // is scheduled again.
-// If queue is NULL, the thread won't be added to a queue.
-__C void yield_to_queue(queue_t * queue);
-// Switch to another thread and make this thread runnable.
 __C void yield(void);
+
+// Change the queue that the current thread will be put on
+// when it yields.
+__C void wait_on_yield(queue_t * queue);
+
+// Change the thread's priority on its exit_queue temporarily.
+__C void set_priority_on_yield(union queue_priority priority);
+
+// wait_on(queue) is equivalent to wait_on_yield(queue); yield().
+__C void wait_on(queue_t * queue);
+
+// Do the stuff that a thread should do as soon as it gets control
+// (unlocking the queues, for example). Meant for use in yield(),
+// mainly.
+__C void finish_context_switch(void);
 
 extern queue_t runnable_queue;
 
