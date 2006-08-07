@@ -5,8 +5,6 @@
 
 #include "bfos-all.h"
 
-// (with what mm_malloc adds, a page)
-#define IPC_BUFFER 4080
 
 bool ipc_init(void){
 	return true;
@@ -19,9 +17,9 @@ ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]){
 	}
 	lock_init(&ico->lock);
 	for(int i = 0; i < 2; i++){
-		ico->buffer[i] = (void *)mm_malloc(IPC_BUFFER);
+		ico->buffer[i] = (void *)mm_malloc(IPC_SIZE);
 		ico->buff_size[i] = 0; // nothing is used yet
-		ico->buff_msize[i] = IPC_BUFFER;
+		ico->buff_msize[i] = IPC_SIZE;
 		ico->proc[i] = proc[i];
 		ico->thread[i] = NULL;
 		ico->cap[i] = caps[i];

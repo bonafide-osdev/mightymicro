@@ -3,6 +3,8 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
+#define IPC_SIZE 2048 // how much can wait to be received (half a page)
+
 // What the caps at both ends of an ipc connection share. End i is gone (its
 // cap was deleted) when proc[i] is NULL
 typedef struct ipc_cap_object_s {

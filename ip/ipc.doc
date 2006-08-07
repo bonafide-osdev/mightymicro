@@ -23,7 +23,7 @@ LOCKING: grab/release the cap table lock
 Exported functions:
 ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]):
 	creates an object for cap_create_us that describes a (2-way) ipc channel
-FAULTS: a constant length (IPC_BUFFER) for ipc message holders
+FAULTS: a constant length (IPC_SIZE) for ipc message holders
 CHECKS: failed allocations (on ico, and buffers)
 SPEED:	O(1)
 LOCKING: (none required)
