@@ -3,8 +3,6 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-#include <assert.h>
-
 // Wait for a while
 // (to wait for a lock to be released, for example).
 static inline void long_wait(void) {

@@ -3,47 +3,11 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-#define PAGE_SIZE 4096
-#define PAGE_MASK 0xFFFFF000
-#define WRITABLE 1
-#define PRESENT 2
-
-// Enough for the C library
-#define STACK_SIZE 0x10000
-
-#include <string.h>
-#include <time.h>
-#include <ucontext.h>
-
-typedef struct arch_system_s {
-
-} arch_system_t;
-
-typedef struct arch_thread_s {
-	ucontext_t context; // where it is, when it isn't running
-} arch_thread_t;
-
-
-__C bool arch_system_init(void);
-
-__C bool arch_task_init(void);
-
-// Make vaddr the page that's at paddr
-__C bool map_page(pointer vaddr, pointer paddr, pointer flags);
-
-__C bool unmap_page(pointer addr);
-
-__C pointer paddr_page(pointer vaddr);
-
-struct process_s;
-struct thread_s;
-__C bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s *), pointer stack, size_t size);
-
-__C void set_address_space(struct process_s * process);
-
-__C void switch_to_thread(struct thread_s * thread);
-
-// There's nothing left to run
-__C void arch_no_threads(void) __attribute__((noreturn));
-
-static inline time_t get_time(void){ return 0; }
+// The machine that this is for (svn made this file a link to one of these)
+#if defined(ARCH_linux)
+#include "bfos-arch-linux.h"
+#elif defined(ARCH_x86)
+#include "bfos-arch-x86.h"
+#else
+#error "which machine is it for?"
+#endif

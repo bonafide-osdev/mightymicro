@@ -10,6 +10,8 @@
 
 #include "bfos-types.h"
 
+#include "bfos-lib.h"
+
 #include "bfos-lock.h"
 
 #include "bfos-arch.h"
@@ -29,5 +31,7 @@
 #include "bfos-ip.h"
 
 #include "bfos-system.h"
+
+int main(void);
 
 #endif

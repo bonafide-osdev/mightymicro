@@ -3,14 +3,19 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
+#ifdef ARCH_linux
+#include <stddef.h>
+#include <time.h>
+#endif
+
 typedef __UINT8_TYPE__ u8;
 typedef __UINT16_TYPE__ u16;
-typedef __UINT32_TYPE__ u32;
+typedef unsigned int u32; // (an unsigned long on some machines, and then %x complains)
 typedef __UINT64_TYPE__ u64;
 
 typedef __INT8_TYPE__ s8;
 typedef __INT16_TYPE__ s16;
-typedef __INT32_TYPE__ s32;
+typedef signed int s32;
 typedef __INT64_TYPE__ s64;
 
 #ifndef __cplusplus
@@ -20,8 +25,11 @@ typedef _Bool bool;
 #endif
 
 typedef u32 pointer;
-//#define NULL ((pointer) 0)
-//typedef u32 size_t;
+#ifndef ARCH_linux
+#define NULL ((void *) 0)
+typedef unsigned int size_t;
+typedef s64 time_t;
+#endif
 
 #define MAX_UNSIGNED 0xffffffff
 #define MAX_U32 MAX_UNSIGNED

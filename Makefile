@@ -1,13 +1,23 @@
 # MM (mighty micro), svn r977: a kernel of its own. What depends on the machine
-# is in arch-*: so far that's Linux, where the kernel is an ordinary (32-bit)
-# program. GPREFIX is the prefix of the compiler for that machine
+# is in arch-$(ARCH):
+# - linux: the kernel is an ordinary (32-bit) program
+# - x86 (svn r1038): it's started by GRUB
+# GPREFIX is the prefix of the compiler for that machine
+ARCH ?= linux
 C_CODE = main.c system.c \
-	arch-linux/main.c \
 	cap/main.c \
 	ip/ipc.c ip/ipmm.c ip/main.c \
 	mm/main.c mm/user.c mm/virt.c \
 	task/main.c task/process.c task/queue.c task/scheduler.c task/sleep.c \
 	task/thread.c
+
+INSTALL_LIBS =
+INSTALL_HEADERS =
+CFLAGS += -Iinclude -DARCH_$(ARCH)
+
+ifeq ($(ARCH),linux)
+# ---- Linux ----
+C_CODE += arch-linux/main.c
 # Tests, each a program of its own
 TEST_CODE = mm/test.cc task/test.cc
 MM_TEST_OBJS = mm/main.o mm/virt.o mm/test.o
@@ -18,11 +28,9 @@ CLEAN = $(PROGRAMS) $(TEST_CODE:.cc=.o) $(TEST_CODE:.cc=.deps)
 all: $(PROGRAMS)
 
 INSTALL_BINS = $(PROGRAMS)
-INSTALL_LIBS =
-INSTALL_HEADERS =
 
-CFLAGS += -Iinclude -m32
-CXXFLAGS += -Iinclude -m32
+CFLAGS += -m32
+CXXFLAGS += -Iinclude -DARCH_$(ARCH) -m32
 
 include $(BUILD_HELPERS)/Makefile.common
 
@@ -43,3 +51,26 @@ mm-test: $(MM_TEST_OBJS)
 task-test: $(TASK_TEST_OBJS)
 	@echo Linking $(@)...
 	$(Q)$(GPP) -m32 -no-pie -o $(@) $(TASK_TEST_OBJS) -lpthread
+
+else
+# ---- x86 ----
+C_CODE += lib/main.c $(addprefix arch-x86/, main.c memfunc.c multiboot.c paging.c tasks.c)
+ASM_CODE = arch-x86/start.s
+CFLAGS += -Iarch-x86/include
+CLEAN = kernel.bin kernel.elf kernel.elf.map
+
+all: kernel.bin
+
+INSTALL_BINS = kernel.bin
+
+include $(BUILD_HELPERS)/Makefile.common
+
+# A flat image: the multiboot header says where GRUB is to load it
+kernel.elf: $(ALL_OBJS) arch-x86/link.ld
+	@echo Linking $(@)...
+	$(Q)$(LD) --oformat elf32-i386 --no-warn-rwx-segments -o $(@) -T arch-x86/link.ld -Map $(@).map $(OBJECTS)
+
+kernel.bin: kernel.elf
+	@echo Making $(@)...
+	$(Q)$(OBJCOPY) -O binary $(<) $(@)
+endif

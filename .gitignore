@@ -3,3 +3,6 @@
 /mm-linux
 /mm-test
 /task-test
+/kernel.bin
+/kernel.elf
+/kernel.elf.map
