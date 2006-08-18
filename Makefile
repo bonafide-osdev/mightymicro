@@ -54,8 +54,9 @@ task-test: $(TASK_TEST_OBJS)
 
 else
 # ---- x86 ----
-C_CODE += lib/main.c $(addprefix arch-x86/, main.c memfunc.c multiboot.c paging.c tasks.c)
-ASM_CODE = arch-x86/start.s
+C_CODE += lib/main.c $(addprefix arch-x86/, apic.c int.c ioapic.c main.c memfunc.c \
+	multiboot.c paging.c pic.c tasks.c)
+ASM_CODE = arch-x86/start.s arch-x86/interrupts.s
 CFLAGS += -Iarch-x86/include
 CLEAN = kernel.bin kernel.elf kernel.elf.map
 

@@ -12,8 +12,6 @@ __thread atomic_t my_cpu_id = 0;
 bool system_init(void){
 	system.process = NULL;
 	lock_init(&system.process_l);
-	system.cpu = NULL;
-	system.cpu_c = 0;
 	system.mem_size = 0;
 	return arch_system_init();
 }

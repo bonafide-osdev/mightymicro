@@ -8,6 +8,8 @@ __C bool cpu_init(void);
 
 typedef struct cpu_s {
 	thread_t *running; // which thread is running ?
+	u32 id; // cpu's id
+	u32 apic_id; // this processors id
 } cpu_t;
 
 typedef struct system_s {

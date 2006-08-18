@@ -39,6 +39,8 @@ bool arch_system_init(void){
 	system.cpu_c = 1;
 	system.cpu[0] = malloc(sizeof(cpu_t));
 	system.cpu[0]->running = NULL;
+	system.cpu[0]->id = 0;
+	system.cpu[0]->apic_id = 0;
 	// io controls
 	// time
 	return true;
