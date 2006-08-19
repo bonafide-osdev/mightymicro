@@ -105,3 +105,26 @@ void mm_free(pointer address){
 	mm_add_free(t);
 	lock_release(&vk_lock);
 }
+
+pointer mm_realloc(pointer curr, size_t len){
+	lock_grab(&vk_lock);
+	struct vblock *t = vk_inuse;
+	while(t != NULL && t->start != curr){
+		t = t->next;
+	}
+	size_t size = (t != NULL) ? t->size : 0;
+	lock_release(&vk_lock);
+	if(t == NULL){
+		debug_printf("REALLOC: 0x%x doesnt exist in the list\n", curr);
+		return 0;
+	}
+	if(len == size){
+		return curr;
+	}
+	pointer moved = mm_malloc(len);
+	if(moved != 0){
+		memcpy((void *)moved, (void *)curr, (len < size) ? len : size);
+		mm_free(curr);
+	}
+	return moved;
+}
