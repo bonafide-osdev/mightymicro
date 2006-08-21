@@ -87,7 +87,9 @@ typedef struct arch_system_s {
 struct thread_s;
 
 typedef struct arch_thread_s {
-	void (*start)(struct thread_s * t);
+	// Where it is, when it isn't running
+	u32 saved_esp;
+	u32 saved_eip;
 } arch_thread_t;
 
 __C bool arch_system_init(void);

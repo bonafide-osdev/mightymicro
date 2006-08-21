@@ -56,7 +56,7 @@ else
 # ---- x86 ----
 C_CODE += lib/main.c $(addprefix arch-x86/, apic.c int.c ioapic.c main.c memfunc.c \
 	multiboot.c paging.c pic.c tasks.c)
-ASM_CODE = arch-x86/start.s arch-x86/interrupts.s
+ASM_CODE = $(addprefix arch-x86/, start.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
 CLEAN = kernel.bin kernel.elf kernel.elf.map
 
