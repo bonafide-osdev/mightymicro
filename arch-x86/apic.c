@@ -50,7 +50,6 @@ bool __attribute__((section("init"))) apic_find(void){ // find the apic's mem ad
 static void __attribute__((section("init"))) apic_config(void){ // setup the apic just how we like it
 	apic_write(APIC_SIVR, 0x1ff); // enable the apic and connect to idt entry 0xff
 
-	apic_write(APIC_LVT_T, 0xf0); // connects the timer to 0xf0
 	apic_write(APIC_LINT0, 0xf1); // connect LINT0 to idt entry 0xf1
 	
 	apic_write(APIC_LINT1, 0xf2); // connect LINT1 to idt entry 0xf2
@@ -140,10 +139,18 @@ static void __attribute__((section("init"))) apic_setup_devs(void){
 	ioapic_enable(); // (now that it's known where the irqs go)
 }
 
+static void __attribute__((section("init"))) apic_set_timer(void){
+	idt_enable_kernel_mode(APIC_TIMER_INT);
+	apic_write(APIC_DCR, 0xB); // count at the speed of the bus
+	apic_write(APIC_LVT_T, 0x20000 | APIC_TIMER_INT); // again and again
+	apic_write(APIC_ICR, 0xFFFFFF); // guess that 2^24-1 = the right timer spacing
+}
+
 bool __attribute__((section("init"))) apic_init(void){
 	// local_apic is now set so we can user apic_read/write
 	apic_config(); // setup the apic
 	apic_setup_devs(); // setup all the connected devices
+	apic_set_timer(); // setup the timer (meant to be 100Hz)
 	return true;
 }
 
@@ -179,5 +186,15 @@ bool __attribute__((section("init"))) wakeup_AP_via_INIT(u8 phys_apicid,pointer 
 
 bool __attribute__((section("init"))) init_ap_apic(void){
 	apic_config(); // setup the apic
+	return true;
+}
+
+// Once paging is on, the apic has to be mapped somewhere
+bool __attribute__((section("init"))) init_mm_apic(void){
+	pointer mapped = mm_valloc(PAGE_SIZE);
+	if(mapped == 0 || !map_page(mapped, (pointer)local_apic, WRITABLE | PRESENT)){
+		return false;
+	}
+	local_apic = (volatile u32 *)mapped;
 	return true;
 }

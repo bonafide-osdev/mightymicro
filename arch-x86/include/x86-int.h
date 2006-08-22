@@ -32,6 +32,8 @@ bool pic_enable_irq(u8 irq);
 void pic_reset(void);
 /* apic stuff */
 
+#define APIC_TIMER_INT 0xf0 // the interrupt that its timer causes
+
 #define MP_FLT_SIGNATURE 0x5f504d5f
 
 #define APIC_ID		0x20	// Local APIC ID Register				[R/W]
@@ -128,6 +130,7 @@ extern u8 irq_redirect[16];
 bool apic_find(void);
 bool apic_init(void);
 bool init_ap_apic(void);
+bool init_mm_apic(void);
 void apic_eoi(void);
 u32 apic_cpu_id(void);
 bool send_ipi(u8 id, u8 mode, u8 vector);
