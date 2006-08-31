@@ -14,6 +14,7 @@ process_t *process_create(void){
 	p->vmc_page = mm_valloc(map_size); // setup a virtual memory map
 	p->caps = cap_create_table();
 	if(p->vmc_page == 0 || p->caps == NULL){
+		if(p->vmc_page != 0) mm_free(p->vmc_page);
 		mm_free((pointer)p);
 		return NULL;
 	}

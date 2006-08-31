@@ -23,6 +23,7 @@ void __attribute__((section("init"))) cpu_add(size_t id, u32 apic_id){
 
 // start.s jumps the BP to here
 void __attribute__((section("init"))) entry(void){
+	kstack_started();
 	arch_int_init();
 	main();
 	halt();
@@ -38,7 +39,10 @@ void halt(void){
 	while(1) __asm__ volatile("cli; hlt");
 }
 
-// (needs paging, and to find the memory)
 bool __attribute__((section("init"))) arch_system_init(void){
-	return paging_init();
+	system.k_virt_start = 0x400000;
+	system.k_virt_stop = 0x7800000; // (what mm_phys_init uses is after it)
+	system.u_virt_start = 0x8000000;
+	system.u_virt_stop = 0xFFC00000; // (the page tables are after it)
+	return mm_phys_init_first() && paging_init() && mm_phys_init();
 }

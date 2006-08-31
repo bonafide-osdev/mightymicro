@@ -34,10 +34,12 @@ static bool cap_expand_table(cap_table_t *t){
 		return false;
 	}
 	for(u32 i = 0; i < pages; i++){
-		map_page((pointer)bigger + PAGE_SIZE * i, PAGE_MASK & paddr_page((pointer)old + PAGE_SIZE * i), WRITABLE | PRESENT);
-		unmap_page((pointer)old + PAGE_SIZE * i);
+		paging_map((pointer)bigger + PAGE_SIZE * i, paging_phys_addr((pointer)old + PAGE_SIZE * i), WRITABLE | PRESENT);
+		paging_unmap((pointer)old + PAGE_SIZE * i);
 	}
-	// (mm_valloc's memory can't be freed yet)
+	if(old != NULL){
+		mm_free((pointer)old);
+	}
 	u32 used = t->size;
 	t->table = bigger;
 	t->size = (pages + 1) * PAGE_SIZE / sizeof(cap_t);

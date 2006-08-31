@@ -10,7 +10,12 @@ typedef struct elf_section_header_table_s {
 	u32 shndx;
 } elf_section_header_table_t;
 
-struct module_s;
+typedef struct module_s {
+	pointer module_start;
+	pointer module_end;
+	char * name;
+	u32 loaded;
+} module_t;
 
 struct multiboot_s {
 	u32 flags;
@@ -19,16 +24,9 @@ struct multiboot_s {
 	u32 boot_device;
 	char * cmdline;
 	u32 module_count;
-	struct module_s * modules;
+	module_t * modules;
 	elf_section_header_table_t elf_sec;
 	// And some other stuff we don't care about yet
-};
-
-struct module_s {
-	pointer module_start;
-	pointer module_end;
-	char * name;
-	u32 loaded;
 };
 
 extern struct multiboot_s * mb_info;

@@ -50,6 +50,11 @@ bool __attribute__((section("init"))) arch_int_init(void){
 	return true;
 }
 
+// Once there's memory to map things in
+bool __attribute__((section("init"))) arch_int_init_mm(void){
+	return !isapic || init_mm_apic();
+}
+
 void eoi(void){
 	if(isapic){
 		apic_eoi();
@@ -69,5 +74,10 @@ bool int_off(u8 irq){
 // stack is where the interrupted code's registers are, and it returns where to
 // get them from (another thread's, to switch to it)
 pointer interrupt_handler(pointer stack) {
+	// (it starts after ret_addr)
+	arch_stack_t *interrupted = (arch_stack_t *)(stack - sizeof(u32));
+	if(interrupted->interrupt == 14){
+		pagefault_handler(interrupted);
+	}
 	return stack;
 }

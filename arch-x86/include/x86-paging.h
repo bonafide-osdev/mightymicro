@@ -5,4 +5,39 @@
 
 extern pointer *kernel_pd;
 
+// asm goodies
+// turn paging on (once per cpu)
+void init_paging_asm(void);
+// we have changed the mapping of a page
+// so the cpu better update its knowledge of mapping
+void resetpg(pointer addr);
+// change to the specific cr3 (page directory)
+void write_cr3(pointer cr3);
+
+// read the values of cr2 and cr3 (respectively)
+static inline pointer read_cr2(void){
+	pointer cr2;
+	__asm__ volatile("mov %%cr2, %0" : "=r"(cr2));
+	return cr2;
+}
+static inline pointer read_cr3(void){
+	pointer cr3;
+	__asm__ volatile("mov %%cr3, %0" : "=r"(cr3));
+	return cr3;
+}
+
+// real C code (paging_map and so on are in bfos-arch-x86.h)
 bool paging_init(void);
+// update the access to a given page
+void paging_change_flags(pointer virt, u16 mode);
+// map the same physical page at dest that's at src, with the same flags
+bool paging_clone(pointer dest, pointer src);
+// create a new page directory and return the physical address
+pointer paging_create_pd(void);
+// maps a length of physical memory to a length of virtual memory
+// does it as USER_MODE | WRITABLE | PRESENT , possibly dangerous
+bool paging_map_range(pointer vaddress, pointer paddress , size_t size);
+// clone maps an entire linear range, rather than just a single page
+bool paging_map_vrange(pointer vto, pointer vfrom, size_t size);
+// interrupt 14
+void pagefault_handler(arch_stack_t *stack);

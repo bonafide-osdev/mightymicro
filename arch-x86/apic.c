@@ -150,6 +150,9 @@ bool __attribute__((section("init"))) apic_init(void){
 	// local_apic is now set so we can user apic_read/write
 	apic_config(); // setup the apic
 	apic_setup_devs(); // setup all the connected devices
+	if(system.cpu == NULL){ // (the table can leave out the only one)
+		cpu_add(0, 0);
+	}
 	apic_set_timer(); // setup the timer (meant to be 100Hz)
 	return true;
 }
@@ -189,12 +192,21 @@ bool __attribute__((section("init"))) init_ap_apic(void){
 	return true;
 }
 
-// Once paging is on, the apic has to be mapped somewhere
-bool __attribute__((section("init"))) init_mm_apic(void){
+// Map one of the chips (they're after all the memory)
+static pointer __attribute__((section("init"))) map_chip(pointer addr){
 	pointer mapped = mm_valloc(PAGE_SIZE);
-	if(mapped == 0 || !map_page(mapped, (pointer)local_apic, WRITABLE | PRESENT)){
-		return false;
+	if(mapped != 0){
+		paging_map(mapped, addr, WRITABLE | PRESENT);
 	}
-	local_apic = (volatile u32 *)mapped;
-	return true;
+	return mapped;
+}
+
+// Once paging is on, the apic and ioapic have to be mapped somewhere
+bool __attribute__((section("init"))) init_mm_apic(void){
+	local_apic = (volatile u32 *)map_chip((pointer)local_apic);
+	if(system.arch.ioapic_addr != 0){
+		system.arch.ioapic_addr = map_chip(system.arch.ioapic_addr);
+		if(system.arch.ioapic_addr == 0) return false;
+	}
+	return local_apic != NULL;
 }

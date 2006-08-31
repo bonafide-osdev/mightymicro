@@ -6,12 +6,16 @@
 #include "bfos-all.h"
 #include "x86-all.h"
 
-static u32 kstack1[1024];
-pointer * next_kstack = &kstack1[1023];
+static u32 kstack1[1024], kstack2[1024];
+pointer * next_kstack = &kstack1[1023]; // (start.s starts on this)
 
-// (not written yet)
+// The kernel's running on that one now: interrupts need another
+void kstack_started(void){
+	next_kstack = &kstack2[1023];
+}
+
 bool arch_task_init(void){
-	return false;
+	return arch_int_init_mm();
 }
 
 void switch_to_thread(struct thread_s * thread) {

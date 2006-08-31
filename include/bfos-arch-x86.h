@@ -97,11 +97,11 @@ __C bool arch_system_init(void);
 __C bool arch_task_init(void);
 
 // Make vaddr the page that's at paddr
-__C bool map_page(pointer vaddr, pointer paddr, pointer flags);
+__C bool paging_map(pointer vaddr, pointer paddr, pointer flags);
 
-__C bool unmap_page(pointer addr);
+__C void paging_unmap(pointer addr);
 
-__C pointer paddr_page(pointer vaddr);
+__C pointer paging_phys_addr(pointer vaddr);
 
 struct process_s;
 struct thread_s;

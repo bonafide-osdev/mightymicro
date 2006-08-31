@@ -50,22 +50,6 @@ bool arch_task_init(void){
 	return true;
 }
 
-// (There's one address space, and it's Linux's to map: pages are copied)
-bool map_page(pointer vaddr, pointer paddr, pointer flags){
-	(void)flags;
-	memcpy((void *)vaddr, (void *)paddr, PAGE_SIZE);
-	return true;
-}
-
-bool unmap_page(pointer addr){
-	(void)addr;
-	return true;
-}
-
-pointer paddr_page(pointer vaddr){
-	return vaddr;
-}
-
 // Threads are switched with ucontext. (svn used GNU Pth, which isn't kept up)
 
 static void thread_main(unsigned thread, unsigned start){

@@ -1,85 +1,151 @@
 //              ---- virt.c ----
 // this source code (making up part the MM kernel)
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// is copyright 2006 Nick Smallbourne, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
 #include "bfos-all.h"
 
-struct vblock {
-	pointer start;
-	struct vblock *next;
-	size_t size;
-};
+// The kernel's memory (system.k_virt_start to k_virt_stop) is a list of
+// blocks, in order of address, some used and some free. Two free ones are never next to
+// each other. Pages are mapped when they're first used (see pagefault_handler)
+typedef struct vmblock_s {
+	pointer start; // start of block
+	size_t size; // how long is this block ?
+	struct vmblock_s *prev; // the block before this one
+	struct vmblock_s *next; // the block after this one (or the next spare one)
+	bool free; // is this memory free ?
+} vmblock_t;
 
-static pointer vk_ptr;
-static struct vblock *vk_free; // the list of free memory
-static struct vblock *vk_inuse; // the list of memory that the systems using
+// The ends of the list, which aren't blocks: so a block always has one each side
+static vmblock_t vms, vme;
 
-static void mm_add_free(struct vblock *t){
-	t->next = vk_free;
-	vk_free = t;
-}
-
-static void add_vkinuse(struct vblock *t){
-	t->next = vk_inuse;
-	vk_inuse = t;
-}
+static vmblock_t *vmblocks; // where are all the blocks (at the end of that memory)
+static u32 vmblocks_max; // how many there's room for
+static u32 vmblocks_used; // how many of those have ever been used
+static vmblock_t *vmblocks_spare; // the ones that aren't used any more
 
 static lock_t vk_lock;
 
+// (these are all with vk_lock)
+static vmblock_t *vmblock_grab(void){
+	vmblock_t *b = vmblocks_spare;
+	if(b != NULL){
+		vmblocks_spare = b->next;
+	}else if(vmblocks_used < vmblocks_max){
+		b = &vmblocks[vmblocks_used++];
+	}
+	return b;
+}
+
+static void vmblock_release(vmblock_t *b){
+	b->next = vmblocks_spare;
+	vmblocks_spare = b;
+}
+
+// Put b in the list, after p
+static void vmblock_insert(vmblock_t *b, vmblock_t *p){
+	b->prev = p;
+	b->next = p->next;
+	b->next->prev = b;
+	p->next = b;
+}
+
+static void vmblock_remove(vmblock_t *b){
+	b->prev->next = b->next;
+	b->next->prev = b->prev;
+	vmblock_release(b);
+}
+
 bool mm_virt_init(void) {
-	vk_ptr = system.k_virt_start;
+	vms.free = vme.free = false;
+	vms.next = &vme;
+	vme.prev = &vms;
+	size_t size = (system.k_virt_stop - system.k_virt_start) / 32; // (4 meg of 128)
+	size = (size + PAGE_SIZE - 1) & PAGE_MASK;
+	vmblocks = (vmblock_t *)(system.k_virt_stop - size);
+	vmblocks_max = size / sizeof(vmblock_t);
+	vmblocks_used = 0;
+	vmblocks_spare = NULL;
+	vmblock_t *vb = vmblock_grab(); // it's all free
+	vb->start = system.k_virt_start;
+	vb->size = (pointer)vmblocks - vb->start;
+	vb->free = true;
+	vmblock_insert(vb, &vms);
 	lock_init(&vk_lock);
 	return true;
 }
 
-pointer mm_valloc(size_t len){
-	len += (PAGE_SIZE - 1);
-	len -= (len % PAGE_SIZE);
-	if(len == 0 || len > system.k_virt_stop - vk_ptr){
+// Looks from the start of memory
+pointer mm_malloc(size_t size){
+	if(size != 0 && size % PAGE_SIZE == 0){ // whole pages
+		return mm_valloc(size);
+	}
+	if(size == 0 || size >= system.k_virt_stop - system.k_virt_start){
 		return 0;
 	}
-	pointer start = vk_ptr;
-	vk_ptr += len;
+	size = (size + 7) & ~7; // (keep the blocks aligned)
+	lock_grab(&vk_lock);
+	vmblock_t *c = vms.next, *vb;
+	// is there one that's exactly the size we need ?
+	while(c != &vme && !(c->free && c->size == size)){
+		c = c->next;
+	}
+	if(c != &vme){
+		c->free = false;
+		lock_release(&vk_lock);
+		return c->start;
+	}
+	c = vms.next;
+	while(c != &vme && !(c->free && c->size > size)){
+		c = c->next;
+	}
+	if(c == &vme || (vb = vmblock_grab()) == NULL){
+		debug_printf("MALLOC: no room for 0x%x\n", size);
+		lock_release(&vk_lock);
+		return 0;
+	}
+	// take the start of it
+	vb->start = c->start;
+	vb->size = size;
+	vb->free = false;
+	c->start += size;
+	c->size -= size;
+	vmblock_insert(vb, c->prev);
+	pointer start = vb->start;
+	lock_release(&vk_lock);
 	return start;
 }
 
-pointer mm_malloc(size_t len){
-	if(!(len % 4096)){
-		debug_printf("MALLOC: use valloc(0x%x); instead!!\n",len);
+// Looks from the end of memory
+pointer mm_valloc(size_t size){
+	if(size == 0 || size >= system.k_virt_stop - system.k_virt_start){
 		return 0;
 	}
-	len = (len + 7) & ~7; // (keep the blocks aligned)
-	pointer start = 0;
+	size = (size + PAGE_SIZE - 1) & PAGE_MASK; // whole pages
 	lock_grab(&vk_lock);
-	struct vblock *t = vk_free , *p = NULL, *n;
-	while(t != NULL && t->size < len){
-		p = t;
-		t = t->next;
+	vmblock_t *c = vme.prev, *vb;
+	pointer start = 0;
+	for(; c != &vms; c = c->prev){
+		if(c->free && c->size >= size){
+			start = (c->start + c->size - size) & PAGE_MASK;
+			if(start >= c->start){
+				break;
+			}
+		}
 	}
-	if(t != NULL){
-		if(p != NULL){ // remove from the list
-			p->next = t->next;
-		}else{
-			vk_free = t->next;
-		}
-		if(t->size > len + sizeof(struct vblock)){ // is there room for more ?
-			n = (struct vblock *)(t->start + len); // create a new block (after our data)
-			n->size = t->size - (len + sizeof(struct vblock));
-			n->start = t->start + (len + sizeof(struct vblock));
-			mm_add_free(n);
-			t->size = len;
-		}
-		add_vkinuse(t);
-		start = t->start;
-	}else{ // we have to find another block
-		n = (struct vblock *)mm_valloc(len + sizeof(struct vblock));
-		if(n != NULL){
-			n->start = (pointer)n + sizeof(struct vblock);
-			n->size = len;
-			add_vkinuse(n);
-			start = n->start;
-		}
+	if(c != &vms && start == c->start){ // all of it
+		c->free = false;
+	}else if(c == &vms || (vb = vmblock_grab()) == NULL){
+		debug_printf("VALLOC: no room for 0x%x\n", size);
+		start = 0;
+	}else{
+		// take the end of it (with what's left of the last page)
+		vb->start = start;
+		vb->size = c->start + c->size - start;
+		vb->free = false;
+		c->size -= vb->size;
+		vmblock_insert(vb, c);
 	}
 	lock_release(&vk_lock);
 	return start;
@@ -87,44 +153,65 @@ pointer mm_malloc(size_t len){
 
 void mm_free(pointer address){
 	lock_grab(&vk_lock);
-	struct vblock *p = NULL, *t = vk_inuse;
-	while(t != NULL && t->start != address){
-		p = t;
-		t = t->next;
+	vmblock_t *vb = vms.next;
+	while(vb != &vme && vb->start != address){
+		vb = vb->next;
 	}
-	if(t == NULL){
+	if(vb == &vme || vb->free){
 		debug_printf("FREE: 0x%x doesnt exist in the list\n", address);
 		lock_release(&vk_lock);
 		return;
 	}
-	if(p == NULL){
-		vk_inuse = t->next;
-	}else{
-		p->next = t->next;
+	// The pages that some of it is in
+	pointer first = vb->start & PAGE_MASK;
+	pointer last = (vb->start + vb->size + PAGE_SIZE - 1) & PAGE_MASK;
+	vb->free = true;
+	if(vb->prev->free){
+		vb->start = vb->prev->start;
+		vb->size += vb->prev->size;
+		vmblock_remove(vb->prev);
 	}
-	mm_add_free(t);
+	if(vb->next->free){
+		vb->size += vb->next->size;
+		vmblock_remove(vb->next);
+	}
+	// Unmap those that nothing else is in. (Whatever is mapped there isn't
+	// ours any more: it can be another process's page directory)
+	if(first < vb->start){
+		first += PAGE_SIZE;
+	}
+	if(last > vb->start + vb->size){
+		last -= PAGE_SIZE;
+	}
+	for(pointer i = first; i < last; i += PAGE_SIZE){
+		if(paging_phys_addr(i) != 0){
+			paging_unmap(i);
+		}
+	}
 	lock_release(&vk_lock);
 }
 
-pointer mm_realloc(pointer curr, size_t len){
+// Change the size of some memory. It can move: what was in it is copied.
+// (0 if there's no room, and it's still there)
+pointer mm_realloc(pointer address, size_t size){
 	lock_grab(&vk_lock);
-	struct vblock *t = vk_inuse;
-	while(t != NULL && t->start != curr){
-		t = t->next;
+	vmblock_t *vb = vms.next;
+	while(vb != &vme && vb->start != address){
+		vb = vb->next;
 	}
-	size_t size = (t != NULL) ? t->size : 0;
+	size_t old = (vb != &vme && !vb->free) ? vb->size : 0;
 	lock_release(&vk_lock);
-	if(t == NULL){
-		debug_printf("REALLOC: 0x%x doesnt exist in the list\n", curr);
+	if(old == 0){
+		debug_printf("REALLOC: 0x%x doesnt exist in the list\n", address);
 		return 0;
 	}
-	if(len == size){
-		return curr;
+	if(size == old){
+		return address;
 	}
-	pointer moved = mm_malloc(len);
+	pointer moved = mm_malloc(size);
 	if(moved != 0){
-		memcpy((void *)moved, (void *)curr, (len < size) ? len : size);
-		mm_free(curr);
+		memcpy((void *)moved, (void *)address, (size < old) ? size : old);
+		mm_free(address);
 	}
 	return moved;
 }

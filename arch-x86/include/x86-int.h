@@ -4,6 +4,7 @@
 // this code is covered by the BGL (BFOS Global License)
 
 bool arch_int_init(void);
+bool arch_int_init_mm(void);
 pointer interrupt_handler(pointer stack); // (interrupts.s calls it)
 
 // Say that an interrupt has been dealt with

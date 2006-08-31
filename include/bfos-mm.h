@@ -9,9 +9,9 @@ bool mm_init(void);
 // kernel virtual memory
 bool mm_virt_init(void);
 pointer mm_valloc(size_t len); // whole pages
-pointer mm_malloc(size_t len); // (not whole pages)
+pointer mm_malloc(size_t len);
 pointer mm_realloc(pointer curr, size_t len); // move it to a block of another size (0 if there's no room: it's still there)
-void mm_free(pointer address); // (from mm_malloc)
+void mm_free(pointer address);
 
 // user-mode stuff: the running process's memory (which isn't mapped)
 pointer vus_alloc(size_t size); // 0 if there's no room for it

@@ -17,10 +17,10 @@ CFLAGS += -Iinclude -DARCH_$(ARCH)
 
 ifeq ($(ARCH),linux)
 # ---- Linux ----
-C_CODE += arch-linux/main.c
+C_CODE += arch-linux/main.c arch-linux/paging.c
 # Tests, each a program of its own
 TEST_CODE = mm/test.cc task/test.cc
-MM_TEST_OBJS = mm/main.o mm/virt.o mm/test.o
+MM_TEST_OBJS = mm/main.o mm/virt.o arch-linux/paging.o mm/test.o
 TASK_TEST_OBJS = task/queue.o task/test.o
 PROGRAMS = mm-linux mm-test task-test
 CLEAN = $(PROGRAMS) $(TEST_CODE:.cc=.o) $(TEST_CODE:.cc=.deps)
@@ -55,8 +55,8 @@ task-test: $(TASK_TEST_OBJS)
 else
 # ---- x86 ----
 C_CODE += lib/main.c $(addprefix arch-x86/, apic.c int.c ioapic.c main.c memfunc.c \
-	multiboot.c paging.c pic.c tasks.c)
-ASM_CODE = $(addprefix arch-x86/, start.s interrupts.s thread_start.s)
+	multiboot.c paging.c phys.c pic.c tasks.c)
+ASM_CODE = $(addprefix arch-x86/, start.s helpers.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
 CLEAN = kernel.bin kernel.elf kernel.elf.map
 

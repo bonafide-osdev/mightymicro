@@ -1,0 +1,21 @@
+//              ---- paging.c ----
+// this source code (making up part the MM kernel)
+// is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// this code is covered by the BGL (BFOS Global License)
+
+#include "bfos-all.h"
+
+// (There's one address space, and it's Linux's to map: pages are copied)
+bool paging_map(pointer vaddr, pointer paddr, pointer flags){
+	(void)flags;
+	memcpy((void *)vaddr, (void *)paddr, PAGE_SIZE);
+	return true;
+}
+
+void paging_unmap(pointer addr){
+	(void)addr;
+}
+
+pointer paging_phys_addr(pointer vaddr){
+	return vaddr;
+}
