@@ -89,7 +89,7 @@ pointer paging_phys_addr(pointer virt){
 	return 0;
 }
 
-void paging_change_flags(pointer virt, u16 mode){
+void paging_set_flags(pointer virt, u16 mode){
 	u32 idx_dir = virt / 0x400000;
 	u32 idx_table = (virt % 0x400000) / PAGE_SIZE;
 	if(*(page_table_address(idx_dir)) & PRESENT){ // is there even a page table ?
@@ -120,7 +120,7 @@ bool paging_clone(pointer dest, pointer src)
 	return paging_map(dest, phys, flags & (USER_MODE | WRITABLE | PRESENT));
 }
 
-pointer paging_create_pd(void){
+pointer paging_create_dir(void){
 	pointer page_directory = mm_phys_alloc();
 	pointer *page_directory_v = (pointer *)mm_valloc(PAGE_SIZE); // somewhere to write to it
 	int i;
@@ -155,7 +155,7 @@ bool paging_map_range(pointer vaddress, pointer paddress , size_t size){
 	return true;
 }
 
-bool paging_map_vrange(pointer vto, pointer vfrom, size_t size){
+bool paging_copy_range(pointer vto, pointer vfrom, size_t size){
 	pointer i;
 	if(vto % PAGE_SIZE || vfrom % PAGE_SIZE){
 		return false;
