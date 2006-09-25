@@ -58,20 +58,26 @@ C_CODE += lib/main.c $(addprefix arch-x86/, apic.c int.c ioapic.c main.c memfunc
 	multiboot.c paging.c phys.c pic.c tasks.c)
 ASM_CODE = $(addprefix arch-x86/, start.s helpers.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
-CLEAN = kernel.bin kernel.elf kernel.elf.map
+KERNELS = kernel kernel-initldr
+CLEAN = $(foreach k,$(KERNELS),$(k).bin $(k).elf $(k).elf.map)
 
-all: kernel.bin
+all: $(KERNELS:=.bin)
 
-INSTALL_BINS = kernel.bin
+INSTALL_BINS = $(KERNELS:=.bin)
 
 include $(BUILD_HELPERS)/Makefile.common
 
-# A flat image: the multiboot header says where GRUB is to load it
-kernel.elf: $(ALL_OBJS) arch-x86/link.ld
+# Flat images, which only differ in where they are in memory:
+# - kernel: the multiboot header says where GRUB is to load it
+# - kernel-initldr (svn r1112): GRUB loads it for initldr, which maps it there
+kernel.elf: BASE = 0x100000
+kernel-initldr.elf: BASE = 0xFE000000
+$(KERNELS:=.elf): $(ALL_OBJS) arch-x86/link.ld
 	@echo Linking $(@)...
-	$(Q)$(LD) --oformat elf32-i386 --no-warn-rwx-segments -o $(@) -T arch-x86/link.ld -Map $(@).map $(OBJECTS)
+	$(Q)$(LD) --oformat elf32-i386 --no-warn-rwx-segments --defsym kernel_base=$(BASE) -o $(@) \
+		-T arch-x86/link.ld -Map $(@).map $(OBJECTS)
 
-kernel.bin: kernel.elf
+$(KERNELS:=.bin): %.bin: %.elf
 	@echo Making $(@)...
 	$(Q)$(OBJCOPY) -O binary $(<) $(@)
 endif

@@ -1,8 +1,9 @@
 SECTIONS {
-	. = 0x100000;
+	. = kernel_base; /* (from the Makefile) */
 	
-	/* ensure the multiboot header is at the start */
-	.mb_header : {
+	/* ensure the headers are at the start: initldr's first */
+	.init_header : {
+		*(.init_header);
 		*(.mb_header);
 	}
 

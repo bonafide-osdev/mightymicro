@@ -21,6 +21,20 @@ extern kernel_pd
 extern next_kstack
 extern end_cpu_bss
 
+; Where the kernel's loaded
+extern kernel_base
+
+; OK, initldr needs this ... (it maps the kernel at kernel_base)
+segment .init_header
+initldr_header:
+dd 0x141110D7
+dd initldr_header
+dd kernel_base
+dd edata
+dd end
+dd start
+dd smp_start
+
 ; OK, here comes GRUB...
 segment .mb_header
 multiboot_header:
@@ -28,7 +42,7 @@ dd 0x1BADB002
 dd 0x10003
 dd 0 - 0x1BADB002 - 0x10003
 dd multiboot_header
-dd 0x100000
+dd kernel_base
 dd edata
 dd end
 dd start
