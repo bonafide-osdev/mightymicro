@@ -23,8 +23,8 @@ LOCKING: grab/release the cap table lock
 Exported functions:
 ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]):
 	creates an object for cap_create_us that describes a (2-way) ipc channel
-FAULTS: a constant length (IPC_SIZE) for ipc message holders
-CHECKS: failed allocations (on ico, and buffers)
+FAULTS: a constant limit (IPC_SIZE) on the memory that waiting messages use
+CHECKS: failed allocations
 SPEED:	O(1)
 LOCKING: (none required)
 
@@ -34,25 +34,30 @@ SPEED:	O(1)
 LOCKING: ends only change with both the cap table and the ico locked, so either will do
 
 void ipc_object_close(ipc_cap_object_t *ico, int side):
-	closes one end: nothing more can be sent to it, but the other end can still receive what it sent. Frees the object when both are closed
+	closes one end: nothing more can be sent to it, but the other end can still receive what it sent. Frees the object when both are closed, and returns the messages that were waiting for the closed end: cap_delete frees them, and deletes the caps in them
 SPEED:	O(1)
 LOCKING: that end's cap table must be locked, grabs the ico's lock
 
-bool ipc_reply(cap_id cap, pointer out, size_t sout):
-	sends sout bytes from *(out) to the ipc target described by the cap cap
-FAULTS: assumes (possibly incorrectly) that out is valid
-CHECKS: if the cap is valid, if the other end is still there, if it will fit in the buffer
+bool ipc_object_has_caps(ipc_cap_object_t *ico, int side):
+	are there caps in the messages waiting for this end ? (they belong to this process already, so cap_move wont give such an end away)
+SPEED:	O(number of messages)
+LOCKING: that end's cap table must be locked, grabs the ico's lock
+
+bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max):
+	sends size bytes from *(message) to the ipc target described by the cap cap, and gives it the transfer_max caps in transfer
+FAULTS: assumes (possibly incorrectly) that message and transfer are valid
+CHECKS: if the cap is valid, if the other end is still there, if the caps are ours (and arent cap itself), if there is room for the message (IPC_SIZE)
 SPEED:	O(n)
-LOCKING: the ico
+LOCKING: the ico, and the cap tables
 
-size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block):
-	grabs max sin bytes (and puts it in in) from the cap described in c (if this is zero, any cap will do, and c is set to it), returns how many. Messages arent kept apart: like a pipe, its just bytes
-FAULTS: doesnt pause when asked to (block not yet implemented), assumes (possibly incorrectly) that in is valid
-CHECKS: if the cap is valid, if there is any data
+size_t ipc_recv(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max, bool block):
+	grabs (at most size bytes of) one message, and the caps that came with it, from the cap described in cap (if this is zero, any cap will do, and cap is set to it), returns how many bytes. Whats left of the message is for the next ipc_recv. Once all of it is received, any caps there was no room for are destroyed (or they would keep the messages after it waiting). The unused part of transfer is filled with 0s
+FAULTS: doesnt pause when asked to (block not yet implemented), assumes (possibly incorrectly) that message and transfer are valid
+CHECKS: if the cap is valid, if there is a message
 SPEED: O(n), and as ipc_find_data
-LOCKING: the ico
+LOCKING: the ico, and then the cap table if there are caps to destroy
 
-size_t ipc_send(cap_id *cap, pointer message, size_t size):
+size_t ipc_send(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max):
 	sends an ipc message to given cap, and then if successful it waits for a reply (once ipc_recv does)
 FAULTS: doesnt allow for different size recv to send
 CHECKS: if ipc_reply fails

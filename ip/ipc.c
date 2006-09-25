@@ -17,21 +17,11 @@ ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]){
 	}
 	lock_init(&ico->lock);
 	for(int i = 0; i < 2; i++){
-		ico->buffer[i] = (void *)mm_malloc(IPC_SIZE);
-		ico->buff_size[i] = 0; // nothing is used yet
-		ico->buff_msize[i] = IPC_SIZE;
+		ico->mesgs[i] = NULL; // nothing yet
+		ico->waiting[i] = 0;
 		ico->proc[i] = proc[i];
 		ico->thread[i] = NULL;
 		ico->cap[i] = caps[i];
-	}
-	if(ico->buffer[0] == NULL || ico->buffer[1] == NULL){
-		for(int i = 0; i < 2; i++){
-			if(ico->buffer[i] != NULL){
-				mm_free((pointer)ico->buffer[i]);
-			}
-		}
-		mm_free((pointer)ico);
-		return NULL;
 	}
 	return ico;
 }
@@ -46,18 +36,35 @@ int ipc_object_end(ipc_cap_object_t *ico, process_t *p, cap_id cap){
 	return -1;
 }
 
-void ipc_object_close(ipc_cap_object_t *ico, int side){
+static size_t mesg_size(size_t size, size_t caps){
+	return sizeof(ipc_mesg_t) + ((size + 3) & ~3) + caps * sizeof(cap_id);
+}
+
+bool ipc_object_has_caps(ipc_cap_object_t *ico, int side){
+	bool has = false;
 	lock_grab(&ico->lock);
-	ico->proc[side] = NULL;
-	ico->thread[side] = NULL;
-	ico->buff_size[side] = 0; // (what it sent can still be received)
-	if(ico->proc[!side] == NULL){
-		mm_free((pointer)ico->buffer[0]);
-		mm_free((pointer)ico->buffer[1]);
-		mm_free((pointer)ico);
-		return;
+	for(ipc_mesg_t *im = ico->mesgs[side]; im != NULL; im = im->next){
+		if(im->cdone < im->clen){
+			has = true;
+		}
 	}
 	lock_release(&ico->lock);
+	return has;
+}
+
+ipc_mesg_t *ipc_object_close(ipc_cap_object_t *ico, int side){
+	lock_grab(&ico->lock);
+	ipc_mesg_t *waiting = ico->mesgs[side]; // (what it sent can still be received)
+	ico->mesgs[side] = NULL;
+	ico->waiting[side] = 0;
+	ico->proc[side] = NULL;
+	ico->thread[side] = NULL;
+	bool gone = (ico->proc[!side] == NULL); // (then nothing is waiting for that end either)
+	lock_release(&ico->lock);
+	if(gone){
+		mm_free((pointer)ico);
+	}
+	return waiting;
 }
 
 // The object of one of our ipc caps, locked, and which end we are. NULL if it
@@ -76,24 +83,78 @@ static ipc_cap_object_t *ipc_grab_object(cap_id cap, int *me){
 	return ico;
 }
 
-bool ipc_reply(cap_id cap, pointer out, size_t sout){
+// Can this message be sent ? (with the object locked)
+static bool can_send(ipc_cap_object_t *ico, int other, size_t needed){
+	if(ico->proc[other] == NULL){
+		debug_printf("OTHER END IS GONE\n");
+		return false;
+	}
+	if(needed > IPC_SIZE - ico->waiting[other]){
+		debug_printf("OTHER END CANT HANDLE THIS\n"); // its not gonna fit
+		return false;
+	}
+	return true;
+}
+
+// The caps are moved to the other end's process as it's sent (a cap that can't
+// be is 0 in the message)
+bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max){
 	int me;
+	if(size == 0 || size > IPC_SIZE || transfer_max > IPC_SIZE / sizeof(cap_id)){
+		return false;
+	}
+	process_t *p = running_proc();
+	for(size_t i = 0; i < transfer_max; i++){
+		lock_grab(&p->caps->l);
+		bool ours = (cap_find(p, transfer[i]) != NULL);
+		lock_release(&p->caps->l);
+		if(transfer[i].id == cap.id || !ours){
+			debug_printf("CANT SEND CAP 0x%x\n", transfer[i].id);
+			return false;
+		}
+	}
+	ipc_mesg_t *im = (ipc_mesg_t *)mm_malloc(mesg_size(size, transfer_max));
+	if(im == NULL){
+		return false;
+	}
+	im->len = size;
+	im->clen = transfer_max;
+	im->done = im->cdone = 0;
+	im->next = NULL;
+	im->caps = (cap_id *)&im->data[(size + 3) & ~3];
+	memcpy(im->data, (void *)message, size);
+	
 	ipc_cap_object_t *ico = ipc_grab_object(cap, &me);
 	if(ico == NULL){
 		debug_printf("ipc_reply: 0x%x isn't an ipc cap\n", cap.id);
-		return false;
+		mm_free((pointer)im);
+		return false; // this isnt a valid cap for this op
 	}
-	int other = !me;
-	bool sent = false;
-	// (not if it's gone, or it wont fit)
-	if(ico->proc[other] != NULL && sout != 0 && sout <= ico->buff_msize[other] - ico->buff_size[other]){
-		// after what's already waiting
-		memcpy((u8 *)ico->buffer[other] + ico->buff_size[other], (void *)out, sout);
-		ico->buff_size[other] += sout;
-		sent = true;
+	bool ret = can_send(ico, !me, mesg_size(size, transfer_max));
+	if(ret && transfer_max > 0){
+		lock_release(&ico->lock); // (cap_move needs it)
+		for(size_t i = 0; i < transfer_max; i++){
+			im->caps[i] = cap_move(transfer[i], cap);
+		}
+		ico = ipc_grab_object(cap, &me);
+		if(ico == NULL){ // (another thread destroyed it meanwhile)
+			mm_free((pointer)im);
+			return false;
+		}
+		ret = can_send(ico, !me, mesg_size(size, transfer_max));
+	}
+	if(ret){
+		ipc_mesg_t **last = &ico->mesgs[!me];
+		while(*last != NULL){
+			last = &(*last)->next;
+		}
+		*last = im;
+		ico->waiting[!me] += mesg_size(size, transfer_max);
+	}else{
+		mm_free((pointer)im);
 	}
 	lock_release(&ico->lock);
-	return sent;
+	return ret;
 }
 
 // The first of our caps that has something to receive, or 0
@@ -103,7 +164,7 @@ static cap_id ipc_find_data(void){
 	lock_grab(&p->caps->l);
 	for(u32 i = 0; i < p->caps->size && found.id == 0; i++){
 		cap_t *c = &p->caps->table[i];
-		if(c->kernel.type == ipc_cap_t && c->info.ico->buff_size[ipc_object_end(c->info.ico, p, c->id)] > 0){
+		if(c->kernel.type == ipc_cap_t && c->info.ico->mesgs[ipc_object_end(c->info.ico, p, c->id)] != NULL){
 			found = c->id;
 		}
 	}
@@ -111,29 +172,54 @@ static cap_id ipc_find_data(void){
 	return found;
 }
 
-size_t ipc_recv(cap_id *c, pointer in, size_t sin, bool block){
+// Receives (what's left of) one message. If there's no room for all of its data,
+// the rest is for the next time. Once all of that is received the message is
+// gone, and so are any caps that there was no room for. The end of 'transfer' is
+// filled with 0s
+size_t ipc_recv(cap_id *c, pointer message, size_t size, cap_id *transfer, size_t transfer_max, bool block){
 	(void)block; // (should pause and wait for this ipc object)
+	size_t len = 0, clen = 0;
 	int me;
+	bool found = false;
+	ipc_mesg_t *finished = NULL;
 	cap_id cap = *c;
-	if(cap.id == 0){ // dont know what cap they wanna recv from
+	if(cap.id == 0){ // lets look for ANY data we can recv
 		cap = ipc_find_data();
 	}
 	ipc_cap_object_t *ico = ipc_grab_object(cap, &me);
-	if(ico == NULL){
-		return 0;
+	if(ico != NULL){
+		ipc_mesg_t *im = ico->mesgs[me];
+		if(im != NULL){
+			found = true;
+			len = (size > im->len - im->done) ? im->len - im->done : size;
+			memcpy((void *)message, &im->data[im->done], len);
+			im->done += len;
+			clen = (transfer_max > im->clen - im->cdone) ? im->clen - im->cdone : transfer_max;
+			memcpy(transfer, &im->caps[im->cdone], clen * sizeof(cap_id));
+			im->cdone += clen;
+			if(im->done == im->len){
+				ico->mesgs[me] = im->next;
+				ico->waiting[me] -= mesg_size(im->len, im->clen);
+				finished = im;
+			}
+		}
+		lock_release(&ico->lock);
 	}
-	u8 *data = ico->buffer[me];
-	size_t len = (sin > ico->buff_size[me]) ? ico->buff_size[me] : sin;
-	if(len > 0){
-		memcpy((void *)in, data, len);
-		ico->buff_size[me] -= len;
-		memmove(data, data + len, ico->buff_size[me]); // move the rest to the front
+	if(finished != NULL){
+		for(size_t i = finished->cdone; i < finished->clen; i++){
+			cap_delete(running_proc(), finished->caps[i]);
+		}
+		mm_free((pointer)finished);
+	}
+	for(; clen < transfer_max; clen++){
+		transfer[clen].id = 0;
+	}
+	if(found){
 		*c = cap;
 	}
-	lock_release(&ico->lock);
 	return len;
 }
 
-size_t ipc_send(cap_id *cap, pointer message, size_t size){
-	return ipc_reply(*cap, message, size) ? ipc_recv(cap, message, size, true) : 0;
+size_t ipc_send(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max){
+	return ipc_reply(*cap, message, size, transfer, transfer_max) ? ipc_recv(cap, message, size, transfer, transfer_max, true) : 0;
 }

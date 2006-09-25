@@ -55,6 +55,7 @@ cap_table_t *cap_create_table(void){
 	lock_init(&t->l);
 	t->table = NULL;
 	t->size = 0;
+	t->dropped = NULL;
 	if(!cap_expand_table(t)){
 		mm_free((pointer)t);
 		return NULL;
@@ -132,7 +133,15 @@ static bool put_cap(process_t *p, cap_id cap){
 		return false;
 	}
 	if(c->kernel.type == ipc_cap_t && c->info.ico != NULL){
-		ipc_object_close(c->info.ico, ipc_object_end(c->info.ico, p, cap));
+		ipc_mesg_t *im = ipc_object_close(c->info.ico, ipc_object_end(c->info.ico, p, cap));
+		if(im != NULL){
+			ipc_mesg_t *last = im;
+			while(last->next != NULL){
+				last = last->next;
+			}
+			last->next = t->dropped;
+			t->dropped = im;
+		}
 	}
 	if(c->id.split.version >= 0xFFE){
 		// its versions are used up: someone could still have an old id
@@ -149,6 +158,16 @@ static bool put_cap(process_t *p, cap_id cap){
 bool cap_delete(process_t *p, cap_id cap){
 	lock_caps(p);
 	bool deleted = put_cap(p, cap);
+	// The messages that were waiting for it can have caps too, and nobody will
+	// know their ids now. (Each one can add more messages)
+	while(p->caps->dropped != NULL){
+		ipc_mesg_t *im = p->caps->dropped;
+		p->caps->dropped = im->next;
+		for(size_t i = im->cdone; i < im->clen; i++){
+			put_cap(p, im->caps[i]);
+		}
+		mm_free((pointer)im);
+	}
 	unlock_caps(p);
 	return deleted;
 }
@@ -239,6 +258,12 @@ cap_id cap_move(cap_id cap_donate, cap_id cap_to){
 	cap_t *don = cap_find(me, cap_donate);
 	if(don == NULL || (don->kernel.type != process_cap_t && don->kernel.type != ipc_cap_t)){
 		if(don != NULL) debug_printf("cap_move: CANT MOVE TYPE %i yet\n", don->kernel.type);
+		unlock_both_caps(me, to);
+		return new_id;
+	}
+	if(don->kernel.type == ipc_cap_t && ipc_object_has_caps(don->info.ico, ipc_object_end(don->info.ico, me, cap_donate))){
+		// they're ours, so whoever gets it couldn't use them
+		debug_printf("cap_move: receive the caps waiting for it first\n");
 		unlock_both_caps(me, to);
 		return new_id;
 	}

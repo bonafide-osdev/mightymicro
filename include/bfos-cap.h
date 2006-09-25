@@ -60,6 +60,7 @@ typedef struct cap_table_s {
 	cap_t * table;
 	u32 size;
 	cap_id first_free_cap;
+	struct ipc_mesg_s *dropped; // messages for caps that are gone (see cap_delete)
 	lock_t l;
 } cap_table_t;
 

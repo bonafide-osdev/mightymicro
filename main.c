@@ -17,14 +17,26 @@ static void thread(thread_t * t){
 	debug_printf("In thread %p, caps are 0x%x and 0x%x\n", (void *)t, my_caps[0].id, my_caps[1].id);
 	// Say which cap it comes from (they are the same in both processes)
 	char data[3] = { (char)('a' + my_caps[0].split.index), (char)('b' + my_caps[1].split.index), '\0' };
-	if(!ipc_reply(my_caps[0], (pointer)data, sizeof(data))){
+	if(!ipc_reply(my_caps[0], (pointer)data, sizeof(data), NULL, 0)){
 		debug_printf("ipc_reply FAILED\n");
+	}
+	// And one with a cap, for the other process to answer with
+	cap_id gift[2];
+	if(!cap_create_us(other, (pointer)gift, ipc_cap_t) || !ipc_reply(my_caps[0], (pointer)"cap", 4, &gift[0], 1)){
+		debug_printf("sending a cap FAILED\n");
 	}
 	yield();
 	// Whatever any of the other process's threads sent
 	cap_id cap = { 0 };
-	while(ipc_recv(&cap, (pointer)data, sizeof(data), false) == sizeof(data)){
-		debug_printf("ipc_recv on 0x%x got '%s'\n", cap.id, data);
+	char mesg[4];
+	cap_id got;
+	while(ipc_recv(&cap, (pointer)mesg, sizeof(mesg), &got, 1, false) != 0){
+		if(got.id == 0){
+			debug_printf("ipc_recv on 0x%x got '%s'\n", cap.id, mesg);
+		}else{
+			bool sent = ipc_reply(got, (pointer)"ok", 3, NULL, 0);
+			debug_printf("ipc_recv on 0x%x got '%s' and 0x%x, which %s\n", cap.id, mesg, got.id, (sent && cap_destroy(got)) ? "works" : "FAILED");
+		}
 		cap.id = 0;
 	}
 }
