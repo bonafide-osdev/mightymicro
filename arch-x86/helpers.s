@@ -3,21 +3,10 @@
 ;  is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 ;  this code is covered by the BGL (BFOS Global License)
 
-global init_paging_asm
 global resetpg
 global write_cr3
 
 segment .text
-
-; void init_paging_asm(void): switch on paging
-init_paging_asm:
-	; eax is saved by gcc
-	mov eax,cr0
-	or eax,0x80010000	; (and the kernel mustn't write to read-only pages)
-	mov cr0,eax
-	jmp 0x8:.blah
-.blah:
-	ret
 
 ; void resetpg(pointer addr)
 resetpg:

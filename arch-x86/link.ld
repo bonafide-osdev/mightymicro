@@ -1,10 +1,9 @@
 SECTIONS {
-	. = kernel_base; /* (from the Makefile) */
+	. = 0xFE000000; /* (initldr maps it here) */
 	
-	/* ensure the headers are at the start: initldr's first */
+	/* ensure initldr's header is at the start */
 	.init_header : {
 		*(.init_header);
-		*(.mb_header);
 	}
 
 	.init : {

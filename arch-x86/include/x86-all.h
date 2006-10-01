@@ -14,7 +14,4 @@ void smp_entry(void) __attribute__((noreturn));
 
 void kernel_thread_entry(void); // (in thread_start.s)
 
-void cpu_add(size_t id, u32 apic_id);
-
-void kstack_started(void);
-extern pointer *next_kstack; // the top of the stack that the next CPU starts with, or an interrupt
+extern pointer *next_kstack; // the top of the stack for an interrupt

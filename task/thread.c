@@ -35,12 +35,34 @@ thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack, 
 	return t;
 }
 
+// Which of our threads is that cap for ? (NULL if it isn't one)
+static thread_t *find_thread(cap_id cap){
+	thread_t *t = NULL;
+	lock_grab(&running_proc()->caps->l);
+	cap_t *c = cap_find(running_proc(), cap);
+	if(c == NULL || c->kernel.type != thread_cap_t){
+		debug_printf("CAP IS WRONG TYPE or VERSION\n");
+	}else{
+		t = c->info.thread;
+	}
+	lock_release(&running_proc()->caps->l);
+	return t;
+}
+
 bool thread_pause(cap_id cap){
+	thread_t *t = find_thread(cap);
+	if(t == NULL) return false; // this isnt a valid cap for this op
+	t->paused = true;
+	// also need to unschedule it
 	debug_printf("NOT FINISHED, THREAD (0x%x) NOT ACTUALLY PAUSED\n", cap.id);
 	return false;
 }
 
 bool thread_resume(cap_id cap){
+	thread_t *t = find_thread(cap);
+	if(t == NULL) return false; // this isnt a valid cap for this op
+	t->paused = false;
+	// also need to re-schedule it
 	debug_printf("NOT FINISHED, THREAD (0x%x) NOT ACTUALLY RESUMED\n", cap.id);
 	return false;
 }

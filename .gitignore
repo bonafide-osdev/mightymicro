@@ -6,6 +6,3 @@
 /kernel.bin
 /kernel.elf
 /kernel.elf.map
-/kernel-initldr.bin
-/kernel-initldr.elf
-/kernel-initldr.elf.map

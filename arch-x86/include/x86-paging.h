@@ -3,11 +3,10 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-extern pointer *kernel_pd;
+#define KERNEL_START 0xF8000000 // what's from here on is the kernel's, in every process
+#define PAGE_TABLES 0xFFC00000 // where all the page tables are (the page directory is the last one)
 
 // asm goodies
-// turn paging on (once per cpu)
-void init_paging_asm(void);
 // we have changed the mapping of a page
 // so the cpu better update its knowledge of mapping
 void resetpg(pointer addr);

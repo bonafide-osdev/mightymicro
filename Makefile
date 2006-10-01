@@ -1,7 +1,7 @@
 # MM (mighty micro), svn r977: a kernel of its own. What depends on the machine
 # is in arch-$(ARCH):
 # - linux: the kernel is an ordinary (32-bit) program
-# - x86 (svn r1038): it's started by GRUB
+# - x86 (svn r1038): it's started by initldr (since svn r1119)
 # GPREFIX is the prefix of the compiler for that machine
 ARCH ?= linux
 C_CODE = main.c system.c \
@@ -58,26 +58,20 @@ C_CODE += lib/main.c $(addprefix arch-x86/, apic.c int.c ioapic.c main.c memfunc
 	multiboot.c paging.c phys.c pic.c tasks.c)
 ASM_CODE = $(addprefix arch-x86/, start.s helpers.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
-KERNELS = kernel kernel-initldr
-CLEAN = $(foreach k,$(KERNELS),$(k).bin $(k).elf $(k).elf.map)
+CLEAN = kernel.bin kernel.elf kernel.elf.map
 
-all: $(KERNELS:=.bin)
+all: kernel.bin
 
-INSTALL_BINS = $(KERNELS:=.bin)
+INSTALL_BINS = kernel.bin
 
 include $(BUILD_HELPERS)/Makefile.common
 
-# Flat images, which only differ in where they are in memory:
-# - kernel: the multiboot header says where GRUB is to load it
-# - kernel-initldr (svn r1112): GRUB loads it for initldr, which maps it there
-kernel.elf: BASE = 0x100000
-kernel-initldr.elf: BASE = 0xFE000000
-$(KERNELS:=.elf): $(ALL_OBJS) arch-x86/link.ld
+# A flat image: its header (see arch-x86/start.s) tells initldr where to map it
+kernel.elf: $(ALL_OBJS) arch-x86/link.ld
 	@echo Linking $(@)...
-	$(Q)$(LD) --oformat elf32-i386 --no-warn-rwx-segments --defsym kernel_base=$(BASE) -o $(@) \
-		-T arch-x86/link.ld -Map $(@).map $(OBJECTS)
+	$(Q)$(LD) --oformat elf32-i386 --no-warn-rwx-segments -o $(@) -T arch-x86/link.ld -Map $(@).map $(OBJECTS)
 
-$(KERNELS:=.bin): %.bin: %.elf
+kernel.bin: kernel.elf
 	@echo Making $(@)...
 	$(Q)$(OBJCOPY) -O binary $(<) $(@)
 endif

@@ -3,30 +3,32 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-typedef struct elf_section_header_table_s {
-	u32 num;
-	u32 size;
-	u32 addr;
-	u32 shndx;
-} elf_section_header_table_t;
+// What initldr says (it has these in arch-x86.h)
+
+typedef struct mb_cpu_s {
+	u32 id; // its apic's
+	u32 flags; // cpuid flags
+	pointer stack; // the top of the stack that initldr starts it with
+	u8 boot; // != 0 means boot processor, == 0 means ap (ie !boot)
+} mb_cpu_t;
 
 typedef struct module_s {
 	pointer module_start;
 	pointer module_end;
 	char * name;
-	u32 loaded;
 } module_t;
 
 struct multiboot_s {
-	u32 flags;
-	u32 mem_lower;
-	u32 mem_upper;
-	u32 boot_device;
-	char * cmdline;
-	u32 module_count;
-	module_t * modules;
-	elf_section_header_table_t elf_sec;
-	// And some other stuff we don't care about yet
+	pointer phys_stack; // the free pages (see phys.c)
+	pointer phys_ref; // how many references there are to each page
+	pointer kpgdir; // the page directory
+	size_t cpuc;
+	mb_cpu_t *cpus;
+	size_t modc;
+	module_t *mods; // (the kernel isn't one of these)
+	pointer apic; // 0 if there isn't one
+	pointer ioapic;
+	u8 irq_redirect[16]; // which pin of the ioapic each irq is on
 };
 
 extern struct multiboot_s * mb_info;

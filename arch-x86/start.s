@@ -17,49 +17,32 @@ extern entry
 extern smp_entry
 
 extern mb_info
-extern kernel_pd
-extern next_kstack
 extern end_cpu_bss
 
-; Where the kernel's loaded
-extern kernel_base
-
-; OK, initldr needs this ... (it maps the kernel at kernel_base)
+; OK, initldr needs this ... (it maps the kernel where it's linked)
 segment .init_header
 initldr_header:
 dd 0x141110D7
 dd initldr_header
-dd kernel_base
+dd initldr_header
 dd edata
 dd end
 dd start
 dd smp_start
 
-; OK, here comes GRUB...
-segment .mb_header
-multiboot_header:
-dd 0x1BADB002
-dd 0x10003
-dd 0 - 0x1BADB002 - 0x10003
-dd multiboot_header
-dd kernel_base
-dd edata
-dd end
-dd start
-
 segment .text
 
-; The function that gets called to start the kernel
+; The function that gets called to start the kernel. Paging's on, and there's a
+; stack
 start:
+	cli
 	mov [mb_info], ebx
+	mov eax, 0x10111D8
 	lgdt [gdtr]
 	jmp 0x08:newgdt
 smp_start:
-	mov ebx, [kernel_pd]
-	mov cr3, ebx
-	mov ebx,cr0
-	or ebx,0x80000000
-	mov cr0,ebx
+	cli
+	mov eax, 0
 	lgdt [gdtr]
 	jmp 0x08:newgdt
 newgdt:
@@ -68,10 +51,6 @@ newgdt:
 	mov es, bx
 	mov fs, bx
 	mov ss, bx
-
-	; Set the stack, and align it to 16 bytes for efficiency
-	mov esp , [next_kstack]
-	and esp, 0xfffffff0
 
 	; Set up the TLS...
 	mov ebx, end_cpu_bss
@@ -84,15 +63,16 @@ newgdt:
 	; Switch on the cache if it's not on already...
 	mov ebx, cr0
 	and ebx, 0x9fffffff
-	; ...and turn on FPU exceptions as well
-	or ebx, 0x20
+	; ...and turn on FPU exceptions as well. (And the kernel mustn't write to
+	; read-only pages)
+	or ebx, 0x10020
 	mov cr0, ebx
 	
 	; Clear ebp so backtraces work properly
 	xor ebp, ebp
 	
 	; Are we the BP?
-	cmp eax, 0x2badb002
+	cmp eax, 0x10111D8
 	jne smp_entry
 
 	; Set [end_cpu_bss] = end_cpu_bss as GCC expects it.

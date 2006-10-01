@@ -4,6 +4,7 @@
 ;  this code is covered by the BGL (BFOS Global License)
 ; This is the GDT as included by the kernel
 
+segment .data
 gdtr :
    dw gdt_end-gdt-1      ; Length of the gdt
    dd gdt                      ; physical address of gdt

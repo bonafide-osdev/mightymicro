@@ -6,45 +6,11 @@
 #include "bfos-all.h"
 #include "x86-all.h"
 
-pointer *kernel_pd;
-
-bool __attribute__((section("init"))) paging_init(void){
-	int i;
-	pointer *page_table;
-
-	// The page directory, and all of the kernel's page tables (the first 128
-	// meg): every process has them, so they can't be added later
-	kernel_pd = (pointer *)mm_phys_alloc_pre();
-	if(kernel_pd == NULL){
-		return false;
-	}
-	memset(kernel_pd, 0, PAGE_SIZE); // (what's after that isn't present)
-	for(i = 0; i < 32; i++){
-		page_table = (pointer *)mm_phys_alloc_pre();
-		if(page_table == NULL){
-			return false;
-		}
-		memset(page_table, 0, PAGE_SIZE);
-		kernel_pd[i] = (pointer)page_table | WRITABLE | PRESENT;
-	}
-	// put the page directory as the last table, so we can edit all the page tables
-	kernel_pd[1023] = (pointer)kernel_pd | WRITABLE | PRESENT;
-
-	// Map 1 meg to 4 meg as they are (1:1): the kernel's code is there. Not the
-	// first meg: a NULL pointer can't be used, and nothing writes to the
-	// BIOS's memory
-	page_table = (pointer *)(kernel_pd[0] & PAGE_MASK);
-	for(i = 256; i < 1024; i++){
-		page_table[i] = (i * PAGE_SIZE) | WRITABLE | PRESENT;
-	}
-	write_cr3((pointer)kernel_pd);
-	init_paging_asm();
-	return true;
-}
+#define KERNEL_TABLES (KERNEL_START / 0x400000) // the kernel's first page table
 
 // This gives a pointer to a page table entry
 static inline pointer * page_address(u32 dir, u32 table) {
-	return (pointer *)(0xFFC00000 + PAGE_SIZE * dir + 4 * table);
+	return (pointer *)(PAGE_TABLES + PAGE_SIZE * dir + 4 * table);
 }
 
 static inline pointer * page_table_address(u32 dir){
@@ -55,9 +21,23 @@ static inline pointer * page_table_address(u32 dir){
 static void touch_page_table(u32 idx_dir, u16 mode)
 {
 	if(!(*(page_table_address(idx_dir)) & PRESENT)){
-		*(page_table_address(idx_dir)) = mm_phys_alloc() | (mode & USER_MODE) | WRITABLE | PRESENT;
+		pointer table = mm_phys_alloc();
+		if(table == 0) return;
+		*(page_table_address(idx_dir)) = table | (mode & USER_MODE) | WRITABLE | PRESENT;
 		memset((void *)page_address(idx_dir,0),0,PAGE_SIZE); // (nothing's in it)
 	}
+}
+
+// All of the kernel's page tables: every process has them, so they can't be
+// added later. (initldr made some of them)
+bool __attribute__((section("init"))) paging_init(void){
+	for(u32 i = KERNEL_TABLES; i < 1023; i++){
+		touch_page_table(i, 0);
+		if(!(*(page_table_address(i)) & PRESENT)){
+			return false;
+		}
+	}
+	return true;
 }
 
 bool paging_map(pointer virt, pointer phys, pointer mode){
@@ -72,7 +52,6 @@ bool paging_map(pointer virt, pointer phys, pointer mode){
 	pointer old = *(page_address(idx_dir,idx_table));
 	*(page_address(idx_dir,idx_table)) = phys | mode; // map in the new page
 	resetpg(virt); // update the cache (probably should tell other processors about this too ....)
-	// (after it's mapped: mm_phys_init maps the reference counts with this)
 	mm_phys_reference(phys);
 	if(old & PRESENT){ // was a page already mapped in
 		mm_phys_free(old & PAGE_MASK); // deals with all the ref counting
@@ -123,7 +102,7 @@ bool paging_clone(pointer dest, pointer src)
 pointer paging_create_dir(void){
 	pointer page_directory = mm_phys_alloc();
 	pointer *page_directory_v = (pointer *)mm_valloc(PAGE_SIZE); // somewhere to write to it
-	int i;
+	u32 i;
 	if(page_directory == 0 || page_directory_v == NULL){
 		if(page_directory != 0) mm_phys_free(page_directory);
 		if(page_directory_v != NULL) mm_free((pointer)page_directory_v);
@@ -131,15 +110,15 @@ pointer paging_create_dir(void){
 	}
 	paging_map((pointer)page_directory_v, page_directory, WRITABLE | PRESENT);
 
-	// The kernel's part (the first 128 meg) is the same in all of them
-	for(i = 0; i < 32; i++){
-		page_directory_v[i] = *page_table_address(i);
-	}
-	// The rest is its own
-	for(; i < 1023; i++){
+	// Its own part
+	for(i = 0; i < KERNEL_TABLES; i++){
 		page_directory_v[i] = 0;
 	}
-	page_directory_v[1023] = page_directory | WRITABLE | PRESENT; // self-referenced (see paging_init)
+	// The kernel's part is the same in all of them
+	for(; i < 1023; i++){
+		page_directory_v[i] = *page_table_address(i);
+	}
+	page_directory_v[1023] = page_directory | WRITABLE | PRESENT; // self-referenced (so we can edit all the page tables)
 	mm_free((pointer)page_directory_v);
 	return page_directory;
 }
@@ -180,7 +159,10 @@ void pagefault_handler(arch_stack_t *stack){
 	pointer page = 0;
 	bool by_kernel = !(stack->cs & 3);
 
-	if(cr2 >= 0x400000 && cr2 < system.u_virt_stop && (by_kernel || cr2 >= system.u_virt_start)){
+	// (the kernel's are its heap, and what's known about physical memory)
+	if((cr2 >= system.u_virt_start && cr2 < system.u_virt_stop) ||
+	   (by_kernel && ((cr2 >= system.k_virt_start && cr2 < system.k_virt_stop) ||
+	    (cr2 >= mb_info->phys_ref && cr2 < PAGE_TABLES)))){
 		page = mm_phys_alloc();
 	}
 	if(page == 0){ // a NULL pointer, or there's no memory left
@@ -188,7 +170,7 @@ void pagefault_handler(arch_stack_t *stack){
 		halt();
 	}
 	cr2 &= PAGE_MASK;
-	if(cr2 < system.u_virt_start){
+	if(cr2 >= KERNEL_START){
 		paging_map(cr2, page, WRITABLE | PRESENT);
 		// (reference counts start at 0, but the boot loader leaves
 		// things in memory)

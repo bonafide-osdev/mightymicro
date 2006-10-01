@@ -35,8 +35,6 @@ void pic_reset(void);
 
 #define APIC_TIMER_INT 0xf0 // the interrupt that its timer causes
 
-#define MP_FLT_SIGNATURE 0x5f504d5f
-
 #define APIC_ID		0x20	// Local APIC ID Register				[R/W]
 #define APIC_VER	0x30	// Local APIC Version Register				[R]
 #define APIC_TPR	0x80	// Task Priority Regster				[R/W]
@@ -65,77 +63,10 @@ void pic_reset(void);
 #define APIC_CCR	0x390	// Current Count Register				[R]
 #define APIC_DCR	0x3E0	// Divide Configuration Register			[R/W]
 
-typedef struct mp_config_table_s {
-	u32 signature;       /* "PCMP" */
-	u16 table_len;     /* length of this structure */
-	u8 mp_rev;         /* spec supported, 1 for 1.1 or 4 for 1.4 */
-	u8 checksum;       /* checksum, all bytes add up to zero */
-	char oem[8];                  /* oem identification, not null-terminated */
-	char product[12];             /* product name, not null-terminated */
-	void *oem_table_ptr;          /* addr of oem-defined table, zero if none */
-	u16 oem_len;       /* length of oem table */
-	u16 num_entries;   /* number of entries in base table */
-	u32 apic;            /* address of apic */
-	u16 ext_len;       /* length of extended section */
-	u8 ext_checksum;   /* checksum of extended table entries */
-} mp_config_table_t;
-
-typedef struct mp_ext_pe_s {
-	u8 type;
-	u8 apic_id;
-	u8 apic_version;
-	u8 cpu_flags;
-	u32 signature;       /* stepping, model, family, each four bits */
-	u32 feature_flags;
-	u32 res1, res2;
-} mp_ext_pe_t;
-
-typedef struct mp_ext_ioapic_s {
-	u8 type;
-	u8 ioapic_id;
-	u8 ioapic_version;
-	u8 ioapic_flags;
-	u32 *addr;
-} mp_ext_ioapic_t;
-
-typedef struct mp_ext_bus_s {
-	u8 type;
-	u8 bus_id;
-	char          name[6];
-} mp_ext_bus_t;
-
-typedef struct mp_ext_int_s {
-	u8 type; // type = 3
-	u8 itype; // interrupt type
-	u16 flags; // flags , PO and EL
-	u8 src_bus; // source bus id
-	u8 src_irq; // source interrupt (from the old bus)
-	u8 dest_apic; // who it gets sent to 0xFF == all
-	u8 dest_intin; // which pin it gets sent to on the IO APIC
-} mp_ext_int_t;
-
-typedef struct mp_flt_struct_s {
-	u32 signature;       /* "_MP_" */
-	mp_config_table_t *mpc;  /* address of mp configuration table */
-	u8 mpc_len;        /* length of this structure in 16-byte units */
-	u8 mp_rev;         /* spec supported, 1 for 1.1 or 4 for 1.4 */
-	u8 checksum;       /* checksum, all bytes add up to zero */
-	u8 mp_feature_1;   /* mp system configuration type if no mpc */
-	u8 mp_feature_2;   /* imcrp */
-	u8 mp_feature_3, mp_feature_4, mp_feature_5; /* reserved */
-} mp_flt_struct_t;
-
-
-extern u8 irq_redirect[16];
-
-bool apic_find(void);
 bool apic_init(void);
-bool init_ap_apic(void);
-bool init_mm_apic(void);
 void apic_eoi(void);
 u32 apic_cpu_id(void);
 bool send_ipi(u8 id, u8 mode, u8 vector);
-bool wakeup_AP_via_INIT(u8 phys_apicid, pointer start_eip);
 /* io apic */
 
 struct ioapic_route_s {

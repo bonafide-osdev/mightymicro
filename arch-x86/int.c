@@ -38,13 +38,11 @@ bool __attribute__((section("init"))) arch_int_init(void){
 		return false;
 	}
 	// now we need to determine whether we have apic or just a regular pic
-	if(apic_find()){
+	if(mb_info->apic){
 		// using apic (and ioapic)
 		pic_disable(); // (the IRQs go to the ioapic)
-		apic_init();
 		isapic = true;
 	}else{ // have to use the good old pic
-		cpu_add(0, 0);
 		pic_init(); // this starts the pit too
 	}
 	return true;
@@ -52,7 +50,7 @@ bool __attribute__((section("init"))) arch_int_init(void){
 
 // Once there's memory to map things in
 bool __attribute__((section("init"))) arch_int_init_mm(void){
-	return !isapic || init_mm_apic();
+	return !isapic || apic_init();
 }
 
 void eoi(void){

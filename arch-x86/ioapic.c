@@ -6,6 +6,8 @@
 #include "bfos-all.h"
 #include "x86-all.h"
 
+static u8 irq_redirect[16]; // which pin of the ioapic each irq is on
+
 static u32 read_ioapic(u32 reg)
 {
    volatile u32 * ioapic = (volatile u32*)system.arch.ioapic_addr;
@@ -26,6 +28,7 @@ bool __attribute__((section("init"))) ioapic_enable(void){
 		return false;
 	}
 	int i;
+	memcpy(irq_redirect, mb_info->irq_redirect, sizeof(irq_redirect));
 
 	// (to the first cpu, on the edge)
 	ioapic_route_t route;
