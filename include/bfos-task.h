@@ -58,6 +58,7 @@ typedef struct thread_s {
 
 typedef struct process_s {
 	enum proc_priority priority; // my priority
+	pointer page_directory; // where is my page directory ? (physical location)
 	thread_t *thread; // my threads
 	pointer vmc_page; // page which contains the virtual memory usage map
 	lock_t vmc_lock;

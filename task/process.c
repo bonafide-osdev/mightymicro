@@ -13,8 +13,13 @@ process_t *process_create(void){
 	size_t map_size = (system.u_virt_stop - system.u_virt_start) / PAGE_SIZE / 8; // (a bit for each page)
 	p->vmc_page = mm_valloc(map_size); // setup a virtual memory map
 	p->caps = cap_create_table();
-	if(p->vmc_page == 0 || p->caps == NULL){
+	p->page_directory = (p->vmc_page == 0 || p->caps == NULL) ? 0 : paging_create_dir();
+	if(p->page_directory == 0){
 		if(p->vmc_page != 0) mm_free(p->vmc_page);
+		if(p->caps != NULL){
+			mm_free((pointer)p->caps->table);
+			mm_free((pointer)p->caps);
+		}
 		mm_free((pointer)p);
 		return NULL;
 	}

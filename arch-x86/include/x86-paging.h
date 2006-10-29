@@ -47,8 +47,6 @@ bool paging_init(void);
 void paging_set_flags(pointer virt, u16 mode);
 // map the same physical page at dest that's at src, with the same flags
 bool paging_clone(pointer dest, pointer src);
-// create a new page directory and return the physical address
-pointer paging_create_dir(void);
 // maps a length of physical memory to a length of virtual memory
 // does it as USER_MODE | WRITABLE | PRESENT , possibly dangerous
 bool paging_map_range(pointer vaddress, pointer paddress , size_t size);

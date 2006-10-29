@@ -148,9 +148,10 @@ bool paging_copy_range(pointer vto, pointer vfrom, size_t size){
 	return true;
 }
 
-// (processes don't have a page directory of their own yet)
 void set_address_space(struct process_s * process){
-	(void)process;
+	if(process->page_directory != read_cr3()){
+		write_cr3(process->page_directory);
+	}
 }
 
 // Memory is only given a page when it's first used

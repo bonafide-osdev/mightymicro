@@ -16,6 +16,10 @@ void paging_unmap(pointer addr){
 	(void)addr;
 }
 
+pointer paging_create_dir(void){
+	return 1; // (that one)
+}
+
 pointer paging_phys_addr(pointer vaddr){
 	return vaddr;
 }

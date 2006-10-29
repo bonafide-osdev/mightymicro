@@ -109,6 +109,9 @@ __C void paging_unmap(pointer addr);
 
 __C pointer paging_phys_addr(pointer vaddr);
 
+// Make a new address space, for a process: 0 if there's no memory
+__C pointer paging_create_dir(void);
+
 struct process_s;
 struct thread_s;
 __C bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s *), pointer stack, size_t size);
