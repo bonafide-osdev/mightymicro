@@ -167,6 +167,7 @@ void pagefault_handler(arch_stack_t *stack){
 	}
 	if(page == 0){ // a NULL pointer, or there's no memory left
 		debug_printf("PF @ 0x%x { 0x%x in %p }\n", cr2, stack->eip, (void *)(my_cpu ? running_thread() : NULL));
+		do_debug_printf(stack);
 		halt();
 	}
 	cr2 &= PAGE_MASK;

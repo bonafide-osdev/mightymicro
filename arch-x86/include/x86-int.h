@@ -9,6 +9,8 @@ pointer interrupt_handler(pointer stack); // (interrupts.s calls it)
 
 // Say that an interrupt has been dealt with
 void eoi(void);
+// Show the registers of what was interrupted
+void do_debug_printf(const arch_stack_t *stack);
 // Let an irq happen, or not
 bool int_on(u8 irq);
 bool int_off(u8 irq);

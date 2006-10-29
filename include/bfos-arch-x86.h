@@ -86,10 +86,16 @@ typedef struct arch_system_s {
 
 struct thread_s;
 
+typedef struct task_fpu_s {
+	u32 data[128]; // all the data from the fpu && sse (512 bytes)
+} task_fpu_t;
+
 typedef struct arch_thread_s {
 	// Where it is, when it isn't running
 	u32 saved_esp;
 	u32 saved_eip;
+	bool fpuser; // has it used the fpu ?
+	u32 fpu_data[128 + 3]; // a task_fpu_t, with room to align it (see fpu.c)
 } arch_thread_t;
 
 __C bool arch_system_init(void);

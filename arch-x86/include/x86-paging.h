@@ -13,7 +13,23 @@ void resetpg(pointer addr);
 // change to the specific cr3 (page directory)
 void write_cr3(pointer cr3);
 
-// read the values of cr2 and cr3 (respectively)
+// the processor's control registers
+static inline pointer read_cr0(void){
+	pointer cr0;
+	__asm__ volatile("mov %%cr0, %0" : "=r"(cr0));
+	return cr0;
+}
+static inline void write_cr0(pointer cr0){
+	__asm__ volatile("mov %0, %%cr0" : : "r"(cr0));
+}
+static inline pointer read_cr4(void){
+	pointer cr4;
+	__asm__ volatile("mov %%cr4, %0" : "=r"(cr4));
+	return cr4;
+}
+static inline void write_cr4(pointer cr4){
+	__asm__ volatile("mov %0, %%cr4" : : "r"(cr4));
+}
 static inline pointer read_cr2(void){
 	pointer cr2;
 	__asm__ volatile("mov %%cr2, %0" : "=r"(cr2));

@@ -10,7 +10,7 @@ static u32 kstack[1024];
 pointer * next_kstack = &kstack[1023];
 
 bool arch_task_init(void){
-	return arch_int_init_mm();
+	return arch_int_init_mm() && fpu_init();
 }
 
 void switch_to_thread(struct thread_s * thread) {
@@ -21,7 +21,9 @@ void switch_to_thread(struct thread_s * thread) {
 	static arch_thread_t startup; // (the kernel starting: nothing goes back to it)
 	arch_thread_t *from = running_thread() ? &running_thread()->arch : &startup;
 	arch_thread_t *to = &thread->arch;
+	fpu_save();
 	running_thread() = thread;
+	fpu_restore();
 
 	// (they're all changed by the time it comes back here)
 	__asm__ volatile(
@@ -44,6 +46,7 @@ bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s 
 	u32 * stack_top = (u32 *)(stack + size);
 	stack_top[-1] = (u32)thread;
 	stack_top[-2] = (u32)start;
+	thread->arch.fpuser = false;
 	thread->arch.saved_eip = (u32)kernel_thread_entry;
 	thread->arch.saved_esp = (u32)(stack_top - 2);
 	return true;

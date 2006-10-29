@@ -3,6 +3,8 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
+#include "x86-cpuid.h"
+#include "x86-fpu.h"
 #include "x86-int.h"
 #include "x86-mm.h"
 #include "x86-multiboot.h"

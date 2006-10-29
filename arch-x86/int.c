@@ -69,13 +69,59 @@ bool int_off(u8 irq){
 	return (isapic) ? ioapic_disable_irq(irq) : pic_disable_irq(irq);
 }
 
+void do_debug_printf(const arch_stack_t *stack){
+	// (the processor only pushes esp and ss when it was a program's)
+	bool program = (stack->cs & 3) != 0;
+	debug_printf("CPU%i:\nss = 0x%x\teflags = 0x%x\n"
+	"error = 0x%x\tinterrupt = 0x%x\n"
+	"eax = 0x%x\tebx = 0x%x\necx = 0x%x\tedx = 0x%x\n"
+	"esp = 0x%x\tebp = 0x%x\nesi = 0x%x\tedi = 0x%x\n"
+	"cs = 0x%x\teip = 0x%x (0x%x)\n"
+	"cr2 = 0x%x\tcr3 = 0x%x\n",
+	(int)my_cpu_id,
+	program ? stack->ss : 0x10,
+	stack->eflags,
+	stack->error,
+	stack->interrupt,
+	stack->eax,
+	stack->ebx,
+	stack->ecx,
+	stack->edx,
+	program ? stack->esp : (pointer)&stack->esp,
+	stack->ebp,
+	stack->esi,
+	stack->edi,
+	stack->cs,
+	stack->eip,
+	paging_phys_addr(stack->eip),
+	read_cr2(),
+	read_cr3()
+	);
+}
+
 // stack is where the interrupted code's registers are, and it returns where to
 // get them from (another thread's, to switch to it)
 pointer interrupt_handler(pointer stack) {
 	// (it starts after ret_addr)
 	arch_stack_t *interrupted = (arch_stack_t *)(stack - sizeof(u32));
-	if(interrupted->interrupt == 14){
-		pagefault_handler(interrupted);
+	switch(interrupted->interrupt){
+		case 0x7:
+			if(my_cpu == NULL || running_thread() == NULL){
+				break; // (the kernel doesn't use it)
+			}
+			fpu_use();
+			return stack;
+		case 0xE:
+			pagefault_handler(interrupted);
+			return stack;
+		case 0x10:
+		case 0x13:
+			fpu_fault();
+			return stack;
+		default:
+			break;
 	}
-	return stack;
+	debug_printf("DIDNT UNDERSTAND 0x%x\n", interrupted->interrupt);
+	do_debug_printf(interrupted);
+	halt();
 }
