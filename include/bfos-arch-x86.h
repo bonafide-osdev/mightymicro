@@ -94,6 +94,7 @@ typedef struct arch_thread_s {
 	// Where it is, when it isn't running
 	u32 saved_esp;
 	u32 saved_eip;
+	u32 ring0_esp; // the top of its stack in the kernel
 	bool fpuser; // has it used the fpu ?
 	u32 fpu_data[128 + 3]; // a task_fpu_t, with room to align it (see fpu.c)
 } arch_thread_t;
@@ -118,7 +119,8 @@ __C pointer paging_create_dir(void);
 
 struct process_s;
 struct thread_s;
-__C bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s *), pointer stack, size_t size);
+__C bool arch_kernel_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size);
+__C bool arch_user_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size);
 
 static inline time_t get_time(void){ return 0; }
 

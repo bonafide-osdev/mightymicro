@@ -49,10 +49,14 @@ end_wait_kstack:
 	push fs
 	push gs
 
-	; Use our own DS and ES
+	; Use our own DS and ES, and GS (it's how we find this processor's own
+	; variables: see start.s)
 	mov ax,ss
 	mov ds,ax
 	mov es,ax
+	mov ax,0x28
+	mov gs,ax
+	cld
 
 	; wait for a kernel stack to become avaliable
 	call do_wait_kstack

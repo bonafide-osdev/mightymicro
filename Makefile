@@ -9,7 +9,7 @@ C_CODE = main.c system.c \
 	ip/ipc.c ip/ipmm.c ip/main.c \
 	mm/main.c mm/user.c mm/virt.c \
 	task/main.c task/process.c task/queue.c task/scheduler.c task/sleep.c \
-	task/thread.c
+	task/thread.c task/loader.c
 
 INSTALL_LIBS =
 INSTALL_HEADERS =
@@ -55,7 +55,7 @@ task-test: $(TASK_TEST_OBJS)
 else
 # ---- x86 ----
 C_CODE += lib/main.c $(addprefix arch-x86/, apic.c cpuid.c fpu.c int.c ioapic.c main.c memfunc.c \
-	multiboot.c paging.c phys.c pic.c tasks.c)
+	multiboot.c paging.c phys.c pic.c tasks.c tss.c)
 ASM_CODE = $(addprefix arch-x86/, start.s helpers.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
 CLEAN = kernel.bin kernel.elf kernel.elf.map

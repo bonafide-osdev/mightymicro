@@ -70,7 +70,7 @@ void arch_no_threads(void){
 	exit(0);
 }
 
-bool arch_thread_create(thread_t *thread, void (*start)(thread_t *), pointer stack, size_t size){
+bool arch_kernel_thread_create(thread_t *thread, pointer start, pointer stack, size_t size){
 	ucontext_t *context = &thread->arch.context;
 	if(getcontext(context) != 0){
 		return false;
@@ -78,8 +78,17 @@ bool arch_thread_create(thread_t *thread, void (*start)(thread_t *), pointer sta
 	context->uc_stack.ss_sp = (void *)stack;
 	context->uc_stack.ss_size = size;
 	context->uc_link = NULL;
-	makecontext(context, (void (*)(void))thread_main, 2, (unsigned)thread, (unsigned)start);
+	makecontext(context, (void (*)(void))thread_main, 2, (unsigned)thread, start);
 	return true;
+}
+
+// (there's nothing to run programs in)
+bool arch_user_thread_create(thread_t *thread, pointer start, pointer stack, size_t size){
+	(void)thread;
+	(void)start;
+	(void)stack;
+	(void)size;
+	return false;
 }
 
 void set_address_space(process_t *process){

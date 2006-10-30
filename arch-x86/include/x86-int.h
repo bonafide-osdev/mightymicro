@@ -35,7 +35,12 @@ bool pic_enable_irq(u8 irq);
 void pic_reset(void);
 /* apic stuff */
 
+// (initldr chose these)
 #define APIC_TIMER_INT 0xf0 // the interrupt that its timer causes
+#define APIC_LINT0_INT 0xf1 // the pic, which may have wanted one before it was turned off
+#define APIC_LINT1_INT 0xf2
+#define APIC_ERROR_INT 0xf3
+#define APIC_SPURIOUS_INT 0xff // there was one, but it's gone
 
 #define APIC_ID		0x20	// Local APIC ID Register				[R/W]
 #define APIC_VER	0x30	// Local APIC Version Register				[R]

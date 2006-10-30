@@ -5,7 +5,8 @@
 
 #include "bfos-all.h"
 
-thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack, size_t size){
+static thread_t *thread_create_common(process_t *p, pointer start, pointer stack, size_t size,
+	bool (*create)(thread_t *, pointer, pointer, size_t)){
 	thread_t *t = (thread_t *)mm_malloc(sizeof(thread_t));
 	if(t == NULL) return NULL;
 
@@ -21,7 +22,7 @@ thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack, 
 	t->entry.null_path_length = 1;
 	t->entry.priority.scalar = 0;
 
-	if(!arch_thread_create(t, start, stack, size)){
+	if(!create(t, start, stack, size)){
 		mm_free((pointer)t);
 		return NULL;
 	}
@@ -33,6 +34,14 @@ thread_t *thread_create(process_t *p, void (*start)(thread_t *), pointer stack, 
 	p->thread = t;
 	lock_release(&system.process_l);
 	return t;
+}
+
+thread_t *kernel_thread_create(process_t *p, void (*start)(thread_t *), pointer stack, size_t size){
+	return thread_create_common(p, (pointer)start, stack, size, arch_kernel_thread_create);
+}
+
+thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t size){
+	return thread_create_common(p, start, stack, size, arch_user_thread_create);
 }
 
 // Which of our threads is that cap for ? (NULL if it isn't one)

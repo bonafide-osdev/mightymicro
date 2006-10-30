@@ -99,12 +99,16 @@ int main(void){
 	}
 	for(int i = 0; i < 10; i++){
 		pointer stack = mm_valloc(STACK_SIZE);
-		thread_t * t = (stack == 0) ? NULL : thread_create((i & 1) ? p2 : p1, thread, stack, STACK_SIZE);
+		thread_t * t = (stack == 0) ? NULL : kernel_thread_create((i & 1) ? p2 : p1, thread, stack, STACK_SIZE);
 		if(t == NULL){
 			debug_printf("couldn't make thread %i\n", i);
 			return 1;
 		}
 		add_thread(t, &runnable_queue);
+	}
+	if(!start_loader()){
+		debug_printf("couldn't start the loader\n");
+		return 1;
 	}
 	lock_queues(); // (the thread unlocks them)
 	switch_to_thread(pick_thread(&runnable_queue));

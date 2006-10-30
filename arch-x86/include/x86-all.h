@@ -9,11 +9,16 @@
 #include "x86-mm.h"
 #include "x86-multiboot.h"
 #include "x86-paging.h"
+#include "x86-tasks.h"
+
+#define MAX_CPUS 16
 
 // (start.s calls these)
 void entry(void) __attribute__((noreturn));
 void smp_entry(void) __attribute__((noreturn));
 
-void kernel_thread_entry(void); // (in thread_start.s)
+// (in thread_start.s)
+void kernel_thread_entry(void);
+void user_thread_entry(void);
 
 extern pointer *next_kstack; // the top of the stack for an interrupt

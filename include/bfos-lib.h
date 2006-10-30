@@ -29,6 +29,7 @@ void * memset(void * s, int c, size_t count);
 void * memcpy(void * to, const void * from, size_t n);
 void * memmove(void * to, const void * from, size_t n);
 size_t strlen(const char * s);
+int strcmp(const char * s1, const char * s2);
 
 #define assert(expr) do { \
 	if (!(expr)) { \

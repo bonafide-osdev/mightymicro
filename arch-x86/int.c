@@ -104,6 +104,10 @@ void do_debug_printf(const arch_stack_t *stack){
 pointer interrupt_handler(pointer stack) {
 	// (it starts after ret_addr)
 	arch_stack_t *interrupted = (arch_stack_t *)(stack - sizeof(u32));
+	if(interrupted->interrupt >= 0x20 && interrupted->interrupt < 0x30){
+		eoi(); // (an IRQ: nothing uses them yet)
+		return stack;
+	}
 	switch(interrupted->interrupt){
 		case 0x7:
 			if(my_cpu == NULL || running_thread() == NULL){
@@ -113,6 +117,14 @@ pointer interrupt_handler(pointer stack) {
 			return stack;
 		case 0xE:
 			pagefault_handler(interrupted);
+			return stack;
+		case APIC_TIMER_INT:
+		case APIC_LINT0_INT:
+		case APIC_LINT1_INT:
+		case APIC_ERROR_INT:
+			eoi(); // (nothing uses them yet)
+			return stack;
+		case APIC_SPURIOUS_INT:
 			return stack;
 		case 0x10:
 		case 0x13:

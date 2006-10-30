@@ -45,3 +45,12 @@ size_t strlen(const char * s)
 	while(s[n] != '\0') n++;
 	return n;
 }
+
+int strcmp(const char * s1, const char * s2)
+{
+	while(*s1 != '\0' && *s1 == *s2){
+		s1++;
+		s2++;
+	}
+	return (u8)*s1 - (u8)*s2;
+}

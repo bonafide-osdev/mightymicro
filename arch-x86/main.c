@@ -23,7 +23,6 @@ void halt(void){
 	while(1) __asm__ volatile("cli; hlt");
 }
 
-#define MAX_CPUS 16
 static cpu_t cpus[MAX_CPUS];
 static cpu_t *cpu_list[MAX_CPUS];
 

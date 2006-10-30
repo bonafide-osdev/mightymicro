@@ -10,6 +10,7 @@ static u32 kstack[1024];
 pointer * next_kstack = &kstack[1023];
 
 bool arch_task_init(void){
+	tss_init();
 	return arch_int_init_mm() && fpu_init();
 }
 
@@ -23,6 +24,7 @@ void switch_to_thread(struct thread_s * thread) {
 	arch_thread_t *to = &thread->arch;
 	fpu_save();
 	running_thread() = thread;
+	tss_set_stack(to->ring0_esp);
 	fpu_restore();
 
 	// (they're all changed by the time it comes back here)
@@ -40,15 +42,34 @@ void switch_to_thread(struct thread_s * thread) {
 		: "ebx", "ecx", "esi", "edi", "cc", "memory");
 }
 
-bool arch_thread_create(struct thread_s * thread, void (*start)(struct thread_s *),
+bool arch_kernel_thread_create(struct thread_s * thread, pointer start,
 	pointer stack, size_t size)
 {
 	u32 * stack_top = (u32 *)(stack + size);
 	stack_top[-1] = (u32)thread;
-	stack_top[-2] = (u32)start;
+	stack_top[-2] = start;
 	thread->arch.fpuser = false;
 	thread->arch.saved_eip = (u32)kernel_thread_entry;
 	thread->arch.saved_esp = (u32)(stack_top - 2);
+	thread->arch.ring0_esp = (u32)stack_top;
+	return true;
+}
+
+// stack is for when it's in the kernel. It has to get itself another one
+bool arch_user_thread_create(struct thread_s * thread, pointer start,
+	pointer stack, size_t size)
+{
+	u32 * stack_top = (u32 *)(stack + size);
+	// (what iret takes)
+	stack_top[-1] = 0x23; // ss
+	stack_top[-2] = 0; // esp
+	stack_top[-3] = 0x3202; // eflags: interrupts are on, and it can use the I/O ports
+	stack_top[-4] = 0x1B; // cs
+	stack_top[-5] = start;
+	thread->arch.fpuser = false;
+	thread->arch.saved_eip = (u32)user_thread_entry;
+	thread->arch.saved_esp = (u32)(stack_top - 5);
+	thread->arch.ring0_esp = (u32)stack_top;
 	return true;
 }
 
