@@ -26,6 +26,10 @@ __C bool arch_system_init(void);
 
 __C bool arch_task_init(void);
 
+// When everything's started: find the boot modules, and free what was only
+// needed for starting
+__C bool arch_cleanup(void);
+
 // Make vaddr the page that's at paddr
 __C bool paging_map(pointer vaddr, pointer paddr, pointer flags);
 

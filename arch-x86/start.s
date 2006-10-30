@@ -21,6 +21,7 @@ extern end_cpu_bss
 
 ; OK, initldr needs this ... (it maps the kernel where it's linked)
 segment .init_header
+global initldr_header
 initldr_header:
 dd 0x141110D7
 dd initldr_header

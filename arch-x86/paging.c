@@ -28,9 +28,12 @@ static void touch_page_table(u32 idx_dir, u16 mode)
 	}
 }
 
+static pointer phys_ref; // where the reference counts are (see phys.c)
+
 // All of the kernel's page tables: every process has them, so they can't be
 // added later. (initldr made some of them)
 bool __attribute__((section("init"))) paging_init(void){
+	phys_ref = mb_info->phys_ref;
 	for(u32 i = KERNEL_TABLES; i < 1023; i++){
 		touch_page_table(i, 0);
 		if(!(*(page_table_address(i)) & PRESENT)){
@@ -38,6 +41,28 @@ bool __attribute__((section("init"))) paging_init(void){
 		}
 	}
 	return true;
+}
+
+// initldr mapped them where they are, below the kernel. (The rest of what's there
+// is its own code, which isn't writable: the other processors are in it)
+size_t paging_free_info(void){
+	size_t pages = 0;
+	for(u32 dir = 0; dir < KERNEL_TABLES; dir++){
+		pointer table = *page_table_address(dir);
+		if(!(table & PRESENT)) continue;
+		for(u32 i = 0; i < 1024; i++){
+			pointer page = *page_address(dir, i);
+			if((page & PRESENT) && (page & WRITABLE)){
+				mm_phys_free(page & PAGE_MASK);
+				pages++;
+			}
+		}
+		*page_table_address(dir) = 0;
+		mm_phys_free(table & PAGE_MASK);
+		pages++;
+	}
+	write_cr3(read_cr3()); // (none of it's mapped now)
+	return pages;
 }
 
 bool paging_map(pointer virt, pointer phys, pointer mode){
@@ -163,7 +188,7 @@ void pagefault_handler(arch_stack_t *stack){
 	// (the kernel's are its heap, and what's known about physical memory)
 	if((cr2 >= system.u_virt_start && cr2 < system.u_virt_stop) ||
 	   (by_kernel && ((cr2 >= system.k_virt_start && cr2 < system.k_virt_stop) ||
-	    (cr2 >= mb_info->phys_ref && cr2 < PAGE_TABLES)))){
+	    (cr2 >= phys_ref && cr2 < PAGE_TABLES)))){
 		page = mm_phys_alloc();
 	}
 	if(page == 0){ // a NULL pointer, or there's no memory left

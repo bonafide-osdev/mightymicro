@@ -50,6 +50,12 @@ bool arch_task_init(void){
 	return true;
 }
 
+bool arch_cleanup(void){
+	system.mods = NULL;
+	system.mod_c = 0;
+	return true;
+}
+
 // Threads are switched with ucontext. (svn used GNU Pth, which isn't kept up)
 
 static void thread_main(unsigned thread, unsigned start){

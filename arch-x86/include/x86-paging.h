@@ -43,6 +43,8 @@ static inline pointer read_cr3(void){
 
 // real C code (paging_map and so on are in bfos-arch-x86.h)
 bool paging_init(void);
+// free the pages that initldr told us things in (how many were there ?)
+size_t paging_free_info(void);
 // update the access to a given page
 void paging_set_flags(pointer virt, u16 mode);
 // map the same physical page at dest that's at src, with the same flags

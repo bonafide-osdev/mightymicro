@@ -12,6 +12,12 @@ typedef struct cpu_s {
 	u32 apic_id; // this processors id
 } cpu_t;
 
+typedef struct mod_s {
+	pointer start; // start of module (physical space)
+	pointer end; // end of module (physical space)
+	char *name; // name of module
+} mod_t;
+
 typedef struct system_s {
 	process_t *process; // the entire process list
 	lock_t process_l; // lock the process tree
@@ -22,6 +28,8 @@ typedef struct system_s {
 	pointer k_virt_stop; // where does it end ?
 	pointer u_virt_start; // where does the users virtual memory start ?
 	pointer u_virt_stop; // where does it end ?
+	mod_t *mods; // the boot modules
+	size_t mod_c; // how many boot modules are there ?
 	arch_system_t arch; // architecture specific stuff
 } system_t;
 

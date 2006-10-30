@@ -38,3 +38,10 @@ void * memset(void * s, int c, size_t count)
 	__asm__ volatile("rep stosb" : "+c"(count), "+D"(d) : "a"(fill) : "memory");
 	return s;
 }
+
+size_t strlen(const char * s)
+{
+	size_t n = 0;
+	while(s[n] != '\0') n++;
+	return n;
+}

@@ -28,6 +28,7 @@ int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void * memset(void * s, int c, size_t count);
 void * memcpy(void * to, const void * from, size_t n);
 void * memmove(void * to, const void * from, size_t n);
+size_t strlen(const char * s);
 
 #define assert(expr) do { \
 	if (!(expr)) { \

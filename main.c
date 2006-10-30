@@ -87,6 +87,10 @@ int main(void){
 		return -1;
 	}
 	debug_printf("OK\n");
+	if(!arch_cleanup()){
+		debug_printf("couldn't find the modules\n");
+		return 1;
+	}
 	process_t * p1 = process_create();
 	process_t * p2 = process_create();
 	if(p1 == NULL || p2 == NULL || !give_process(p1, p2) || !give_process(p2, p1)){

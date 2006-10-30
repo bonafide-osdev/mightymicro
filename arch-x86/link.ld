@@ -14,6 +14,8 @@ SECTIONS {
 		*(initdata)
 	}
 
+	/* (up to here is freed once it's started: see arch_cleanup) */
+	. = ALIGN(0x1000);
 	einit = .;
 
 	.text : {
