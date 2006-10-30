@@ -59,8 +59,6 @@ bool __attribute__((section("init"))) fpu_init(void){
 	return true;
 }
 
-// (nothing here can cause a page fault: it's on the stack for interrupts, and
-// there's only one)
 void fpu_use(void){
 	running_thread()->arch.fpuser = true;
 	clear_ts();

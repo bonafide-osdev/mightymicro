@@ -20,5 +20,3 @@ void smp_entry(void) __attribute__((noreturn));
 // (in thread_start.s)
 void kernel_thread_entry(void);
 void user_thread_entry(void);
-
-extern pointer *next_kstack; // the top of the stack for an interrupt

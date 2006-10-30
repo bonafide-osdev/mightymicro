@@ -31,7 +31,6 @@ bool __attribute__((section("init"))) idt_init(void){
 }
 
 static bool isapic = false;
-atomic_t kstack_lock = 0; // (interrupts.s holds it while it's on next_kstack)
 
 bool __attribute__((section("init"))) arch_int_init(void){
 	if(!idt_init()){
@@ -99,41 +98,39 @@ void do_debug_printf(const arch_stack_t *stack){
 	);
 }
 
-// stack is where the interrupted code's registers are, and it returns where to
-// get them from (another thread's, to switch to it)
-pointer interrupt_handler(pointer stack) {
-	// (it starts after ret_addr)
-	arch_stack_t *interrupted = (arch_stack_t *)(stack - sizeof(u32));
-	if(interrupted->interrupt >= 0x20 && interrupted->interrupt < 0x30){
+// stack has the interrupted code's registers. (It's part of the running thread's,
+// so this can switch to another one)
+void interrupt_handler(arch_stack_t *stack) {
+	if(stack->interrupt >= 0x20 && stack->interrupt < 0x30){
 		eoi(); // (an IRQ: nothing uses them yet)
-		return stack;
+		return;
 	}
-	switch(interrupted->interrupt){
+	switch(stack->interrupt){
 		case 0x7:
 			if(my_cpu == NULL || running_thread() == NULL){
 				break; // (the kernel doesn't use it)
 			}
 			fpu_use();
-			return stack;
+			return;
 		case 0xE:
-			pagefault_handler(interrupted);
-			return stack;
+			pagefault_handler(stack);
+			return;
 		case APIC_TIMER_INT:
 		case APIC_LINT0_INT:
 		case APIC_LINT1_INT:
 		case APIC_ERROR_INT:
 			eoi(); // (nothing uses them yet)
-			return stack;
+			return;
 		case APIC_SPURIOUS_INT:
-			return stack;
+			return;
 		case 0x10:
 		case 0x13:
 			fpu_fault();
-			return stack;
+			return;
 		default:
 			break;
 	}
-	debug_printf("DIDNT UNDERSTAND 0x%x\n", interrupted->interrupt);
-	do_debug_printf(interrupted);
+	debug_printf("DIDNT UNDERSTAND 0x%x\n", stack->interrupt);
+	do_debug_printf(stack);
 	halt();
 }

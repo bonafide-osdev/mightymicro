@@ -6,9 +6,6 @@
 #include "bfos-all.h"
 #include "x86-all.h"
 
-static u32 kstack[1024];
-pointer * next_kstack = &kstack[1023];
-
 bool arch_task_init(void){
 	tss_init();
 	return arch_int_init_mm() && fpu_init();

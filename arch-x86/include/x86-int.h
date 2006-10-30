@@ -5,7 +5,7 @@
 
 bool arch_int_init(void);
 bool arch_int_init_mm(void);
-pointer interrupt_handler(pointer stack); // (interrupts.s calls it)
+void interrupt_handler(arch_stack_t *stack); // (interrupts.s calls it)
 
 // Say that an interrupt has been dealt with
 void eoi(void);

@@ -18,10 +18,8 @@ typedef struct arch_stack_s {
 	// pushed on by the interrupt handlers.
 
 	// Don't change the order! It's pushed on like this by the code
-	// in handlers.s.
+	// in interrupts.s.
 
-	// save_state uses this space to call do_wait_kstack
-	u32 ret_addr;
 	// Stuff the handler pushes
 	u32 gs;
 	u32 fs;
@@ -44,9 +42,6 @@ typedef struct arch_stack_s {
 	u32 eflags;
 	u32 esp;
 	u32 ss;
-
-	// The end of the structure
-	u32 end;
 } arch_stack_t;
 
 typedef struct tss_s {

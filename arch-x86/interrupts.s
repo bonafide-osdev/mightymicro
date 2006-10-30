@@ -1,13 +1,6 @@
 ; Interrupt handlers, and the IDT table itself.
-; All of the work apart from switching stacks is now done by the C code
+; All of the work is now done by the C code
 ; (this file doesn't care what the interrupt does).
-; Every interrupt handler here is the same apart from its number, and
-; every handler switches to a different task when it returns if the
-; kernel decides to change tasks.
-
-; To change tasks, interrupt_handler saves the value it's given (the stack
-; that the task's registers are on) and returns the new task's.
-
 
 segment .text
 
@@ -15,8 +8,6 @@ global init_idt_asm
 global init_ap_idt
 global idt_set_permissions
 
-extern kstack_lock
-extern next_kstack
 extern interrupt_handler
 
 %macro do_error_code 1
@@ -28,64 +19,6 @@ extern interrupt_handler
 %else
 	push byte 0
 %endif
-%endmacro
-
-do_wait_kstack:
-	mov eax, 1
-	mov edx, kstack_lock
-	xchg [edx], eax
-	or eax,eax
-	jz end_wait_kstack 
-	jmp do_wait_kstack
-end_wait_kstack:	
-	ret
-
-
-; This thing saves the state of the task and switches to the kernel stack
-%macro save_state 0
-	pusha
-	push ds
-	push es
-	push fs
-	push gs
-
-	; Use our own DS and ES, and GS (it's how we find this processor's own
-	; variables: see start.s)
-	mov ax,ss
-	mov ds,ax
-	mov es,ax
-	mov ax,0x28
-	mov gs,ax
-	cld
-
-	; wait for a kernel stack to become avaliable
-	call do_wait_kstack
-	; load the kernel stack
-	mov eax, esp
-	mov esp, [next_kstack]
-	push eax
-%endmacro
-
-; And this one switches back to the task stack
-%macro restore_state 0
-	; save this stacks address back into the system
-	add esp, 4
-	mov [next_kstack], esp
-
-	; load the old esp
-	mov esp, eax
-
-	; unlock the kstack
-	mov eax, 0
-	mov [kstack_lock], eax
-
-	pop gs
-	pop fs
-	pop es
-	pop ds
-	popa
-
-	add esp,8
 %endmacro
 
 ; This is an array of 256 interrupt handlers, of any kind
@@ -101,20 +34,40 @@ handler_start:
 handler_size equ ($-handler_start)/256
 
 main_interrupt_handler:
-	; We'll be running on the task's kernel mode stack,
-	; which means we can just save the task information on the stack
-	; and it'll be kept by the kernel if it switches tasks.
-	; But there's not much space, so we've got to switch to the
-	; main kernel stack.
-	save_state
+	; We're already on the running thread's kernel stack (the processor gets it
+	; from the TSS, if it was a program's), so what it was doing can be saved
+	; here. It's still there if the C code switches to another thread and back.
+	; (This is an arch_stack_t: see bfos-arch-x86.h)
+	pusha
+	push ds
+	push es
+	push fs
+	push gs
+
+	; Use our own DS and ES, and GS (it's how we find this processor's own
+	; variables: see start.s)
+	mov ax, ss
+	mov ds, ax
+	mov es, ax
+	mov ax, 0x28
+	mov gs, ax
+	cld
 
 	; Clear ebp so backtraces work...
 	xor ebp, ebp
-	
+
 	; Do our stuff
+	push esp
 	call interrupt_handler
-	restore_state
-	
+	add esp, 4
+
+	pop gs
+	pop fs
+	pop es
+	pop ds
+	popa
+
+	add esp, 8 ; (the interrupt's number, and the error code)
 	iret
 
 ; Here's the actual IDT loading code
