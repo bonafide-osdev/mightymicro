@@ -8,6 +8,10 @@
 
 #define KERNEL_TABLES (KERNEL_START / 0x400000) // the kernel's first page table
 
+// For all the page tables (every process's). What's in phys.c can be used while
+// it's held, but not the other way around
+static lock_t paging_lock;
+
 // This gives a pointer to a page table entry
 static inline pointer * page_address(u32 dir, u32 table) {
 	return (pointer *)(PAGE_TABLES + PAGE_SIZE * dir + 4 * table);
@@ -17,7 +21,8 @@ static inline pointer * page_table_address(u32 dir){
 	return (pointer *)(0xFFFFF000 + (4 * dir));
 }
 
-// Make sure there's a page table there (mode: is it a program's ?)
+// Make sure there's a page table there (mode: is it a program's ?). This is with
+// paging_lock
 static void touch_page_table(u32 idx_dir, u16 mode)
 {
 	if(!(*(page_table_address(idx_dir)) & PRESENT)){
@@ -33,6 +38,7 @@ static pointer phys_ref; // where the reference counts are (see phys.c)
 // All of the kernel's page tables: every process has them, so they can't be
 // added later. (initldr made some of them)
 bool __attribute__((section("init"))) paging_init(void){
+	lock_init(&paging_lock);
 	phys_ref = mb_info->phys_ref;
 	for(u32 i = KERNEL_TABLES; i < 1023; i++){
 		touch_page_table(i, 0);
@@ -73,55 +79,69 @@ bool paging_map(pointer virt, pointer phys, pointer mode){
 	if(!(mode & PRESENT)){
 		debug_printf("mapping %x <= %x without setting PRESENT bit!!!!!\n",virt,phys);
 	}
+	mm_phys_reference(phys);
+	lock_grab(&paging_lock);
 	touch_page_table(idx_dir, mode);
 	pointer old = *(page_address(idx_dir,idx_table));
 	*(page_address(idx_dir,idx_table)) = phys | mode; // map in the new page
 	resetpg(virt); // update the cache (probably should tell other processors about this too ....)
-	mm_phys_reference(phys);
+	lock_release(&paging_lock);
 	if(old & PRESENT){ // was a page already mapped in
 		mm_phys_free(old & PAGE_MASK); // deals with all the ref counting
 	}
 	return true;
 }
 
-pointer paging_phys_addr(pointer virt){
-	u32 idx_dir = virt / 0x400000;
-	u32 idx_table = (virt % 0x400000) / PAGE_SIZE;
-	if((*(page_table_address(idx_dir)) & PRESENT) && (*(page_address(idx_dir,idx_table)) & PRESENT)){
-		return *(page_address(idx_dir,idx_table)) & PAGE_MASK;
+// What's in the page table for this address (0: there isn't one)
+static pointer get_entry(pointer virt){
+	pointer entry = 0;
+	lock_grab(&paging_lock);
+	if(*(page_table_address(virt / 0x400000)) & PRESENT){
+		entry = *(page_address(virt / 0x400000, (virt % 0x400000) / PAGE_SIZE));
 	}
-	return 0;
+	lock_release(&paging_lock);
+	return entry;
+}
+
+pointer paging_phys_addr(pointer virt){
+	pointer entry = get_entry(virt);
+	return (entry & PRESENT) ? entry & PAGE_MASK : 0;
 }
 
 void paging_set_flags(pointer virt, u16 mode){
 	u32 idx_dir = virt / 0x400000;
 	u32 idx_table = (virt % 0x400000) / PAGE_SIZE;
+	lock_grab(&paging_lock);
 	if(*(page_table_address(idx_dir)) & PRESENT){ // is there even a page table ?
 		*(page_address(idx_dir,idx_table)) = (*(page_address(idx_dir,idx_table)) & PAGE_MASK) | mode;
 		resetpg(virt); // update the cache (probably should tell other processors about this too ....)
 	}
+	lock_release(&paging_lock);
 }
 
 void paging_unmap(pointer virt){
 	u32 idx_dir = virt / 0x400000;
 	u32 idx_table = (virt % 0x400000) / PAGE_SIZE;
+	pointer old = 0;
+	lock_grab(&paging_lock);
 	if(*(page_table_address(idx_dir)) & PRESENT){ // is there even a page table ?
-		if(*(page_address(idx_dir,idx_table)) & PAGE_MASK){
-			mm_phys_free(*(page_address(idx_dir,idx_table)) & PAGE_MASK);
-		}
+		old = *(page_address(idx_dir,idx_table)) & PAGE_MASK;
 		*(page_address(idx_dir,idx_table)) = 0; // (its gone)
 		resetpg(virt); // update the cache (probably should tell other processors about this too ....)
+	}
+	lock_release(&paging_lock);
+	if(old != 0){ // (not until nothing can be using it)
+		mm_phys_free(old);
 	}
 }
 
 bool paging_clone(pointer dest, pointer src)
 {
-	pointer phys = paging_phys_addr(src);
-	if(phys == 0){
+	pointer entry = get_entry(src);
+	if(!(entry & PRESENT)){
 		return false;
 	}
-	pointer flags = *page_address(src / 0x400000, (src % 0x400000) / PAGE_SIZE);
-	return paging_map(dest, phys, flags & (USER_MODE | WRITABLE | PRESENT));
+	return paging_map(dest, entry & PAGE_MASK, entry & (USER_MODE | WRITABLE | PRESENT));
 }
 
 pointer paging_create_dir(void){
