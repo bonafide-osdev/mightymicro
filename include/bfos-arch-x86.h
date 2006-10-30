@@ -161,6 +161,4 @@ static inline u32 inportl(u16 port) {
 	return result;
 }
 
-static inline void debug_char(char c){
-	outportb(0xe9,c);
-}
+__C void debug_char(char c);

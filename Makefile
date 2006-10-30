@@ -54,7 +54,7 @@ task-test: $(TASK_TEST_OBJS)
 
 else
 # ---- x86 ----
-C_CODE += lib/main.c $(addprefix arch-x86/, apic.c cpuid.c fpu.c int.c ioapic.c main.c memfunc.c \
+C_CODE += lib/main.c $(addprefix arch-x86/, apic.c cpuid.c debug.c fpu.c int.c ioapic.c main.c memfunc.c \
 	multiboot.c paging.c phys.c pic.c tasks.c tss.c)
 ASM_CODE = $(addprefix arch-x86/, start.s helpers.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
