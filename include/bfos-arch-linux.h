@@ -51,5 +51,3 @@ __C void switch_to_thread(struct thread_s * thread);
 
 // There's nothing left to run
 __C void arch_no_threads(void) __attribute__((noreturn));
-
-static inline time_t get_time(void){ return 0; }

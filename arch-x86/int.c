@@ -14,15 +14,11 @@ bool __attribute__((section("init"))) idt_init(void){
 
 	// We leave the IRQs to irq.c
 	// Syscall handlers can be called from user mode
-	for (i = 0x30; i <= 0x4F; i++)
+	for (i = 0x40; i <= 0x5F; i++)
 		idt_enable_user_mode(i);
 
-	// But these ones aren't syscalls
-	//idt_disable(0x38);
-	//idt_disable(0x39);
-	
 	// IPI to re-schedule
-	idt_enable_kernel_mode(0x50); 
+	idt_enable_kernel_mode(0x60); 
 	// Processor interrupts can only be called from kernel mode...
 	for (i = 0; i < 32; i++)
 		idt_enable_kernel_mode(i);
@@ -49,7 +45,13 @@ bool __attribute__((section("init"))) arch_int_init(void){
 
 // Once there's memory to map things in
 bool __attribute__((section("init"))) arch_int_init_mm(void){
-	return !isapic || apic_init();
+	if(isapic && !apic_init()){
+		return false;
+	}
+	if(!set_kernel_irq(0, time_tick)){
+		debug_printf("there isn't a timer\n");
+	}
+	return true;
 }
 
 void eoi(void){
@@ -66,6 +68,39 @@ bool int_on(u8 irq){
 
 bool int_off(u8 irq){
 	return (isapic) ? ioapic_disable_irq(irq) : pic_disable_irq(irq);
+}
+
+#define IRQS 16
+static kernel_irq_handler irq_handlers[IRQS];
+static thread_t *irq_threads[IRQS]; // what's waiting for each one
+
+bool set_kernel_irq(u8 irq, kernel_irq_handler handler){
+	if(irq >= IRQS) return false;
+	irq_handlers[irq] = handler;
+	return int_on(irq);
+}
+
+bool set_irq(u8 irq, struct thread_s *t){
+	if(irq == 0 || irq >= IRQS || irq_threads[irq] != NULL) return false;
+	irq_threads[irq] = t;
+	return int_on(irq);
+}
+
+static void irq_handler(u8 irq){
+	if(irq != 0) debug_printf("Got IRQ %i\n", irq);
+
+	thread_t *t = irq_threads[irq];
+	irq_threads[irq] = NULL; // (it has to ask again for the next one)
+	if(t != NULL && irq_handlers[irq] == NULL){
+		int_off(irq); // the device wants something until the thread's dealt with it
+	}
+	eoi(); // (before the handler, as that can switch threads)
+	if(t != NULL){
+		add_thread(t, &runnable_queue);
+	}
+	if(irq_handlers[irq] != NULL){
+		irq_handlers[irq](irq);
+	}
 }
 
 void do_debug_printf(const arch_stack_t *stack){
@@ -101,8 +136,8 @@ void do_debug_printf(const arch_stack_t *stack){
 // stack has the interrupted code's registers. (It's part of the running thread's,
 // so this can switch to another one)
 void interrupt_handler(arch_stack_t *stack) {
-	if(stack->interrupt >= 0x20 && stack->interrupt < 0x30){
-		eoi(); // (an IRQ: nothing uses them yet)
+	if(stack->interrupt >= 0x20 && stack->interrupt < 0x20 + IRQS){
+		irq_handler(stack->interrupt - 0x20);
 		return;
 	}
 	switch(stack->interrupt){

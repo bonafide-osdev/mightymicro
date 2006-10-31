@@ -35,7 +35,7 @@ bool send_ipi(u8 id, u8 mode, u8 vector){
 	apic_write(APIC_ICR2, (id << 24)); // set the destination
 	apic_write(APIC_ICR1, 0x4000 | ((mode & 0xf) << 8) | (vector & 0xff)); // set the data
 	i = 0;
-	while((apic_read(APIC_ICR1) & 0x1000) && (i < 1000)){ i++; }; // wait for it to finish, give up eventualy tho
+	while((apic_read(APIC_ICR1) & 0x1000) && (i < 1000)){ i++; short_wait(); }; // wait for it to finish, give up eventualy tho
 	return ((apic_read(APIC_ICR1) & 0x1000) ? false : true); // did it fail (still delivering) or succeed ?
 }
 
@@ -63,6 +63,8 @@ bool __attribute__((section("init"))) apic_init(void){
 		system.arch.ioapic_addr = map_chip(system.arch.ioapic_addr);
 		if(system.arch.ioapic_addr == 0) return false;
 	}
-	ioapic_enable();
+	if(ioapic_enable()){
+		pit_init();
+	}
 	return true;
 }

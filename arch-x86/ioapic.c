@@ -30,10 +30,10 @@ bool __attribute__((section("init"))) ioapic_enable(void){
 	int i;
 	memcpy(irq_redirect, mb_info->irq_redirect, sizeof(irq_redirect));
 
-	// (to the first cpu, on the edge)
+	// (to the boot processor, on the edge)
 	ioapic_route_t route;
 	route.lower.whole = 0;
-	route.dest.upper = 0;
+	route.dest.upper = system.cpu[0]->apic_id << 24;
 	route.lower.bitfield.mask = 1;
 	for(i = 0; i < 16; i++){ // now lets turn everything off (for now)
 		if(i != 0 && irq_redirect[i] == irq_redirect[0]) continue; // (the timer took its pin)
@@ -47,6 +47,7 @@ bool __attribute__((section("init"))) ioapic_enable(void){
 }
 
 bool ioapic_enable_irq(u8 irq){
+	if(system.arch.ioapic_addr == 0) return false;
 	if(irq > 15){
 		debug_printf("IOAPIC: trying to turn on irq %i which is too high\n",irq);
 		return false;
@@ -61,6 +62,7 @@ bool ioapic_enable_irq(u8 irq){
 }
 
 bool ioapic_disable_irq(u8 irq){
+	if(system.arch.ioapic_addr == 0) return false;
 	if(irq > 15){
 		debug_printf("IOAPIC: trying to turn off irq %i which is too high\n",irq);
 		return false;
@@ -75,6 +77,7 @@ bool ioapic_disable_irq(u8 irq){
 }
 
 bool ioapic_redirect_irq(u8 irq, u8 intr){
+	if(system.arch.ioapic_addr == 0) return false;
 	if(irq > 15){
 		debug_printf("IOAPIC: trying to redirect irq %i which is too high\n",irq);
 		return false;

@@ -5,6 +5,7 @@
 
 __C bool system_init(void);
 __C bool cpu_init(void);
+__C void time_tick(u8 irq); // 1/100th of a second has gone by
 
 typedef struct cpu_s {
 	thread_t *running; // which thread is running ?
@@ -28,6 +29,7 @@ typedef struct system_s {
 	pointer k_virt_stop; // where does it end ?
 	pointer u_virt_start; // where does the users virtual memory start ?
 	pointer u_virt_stop; // where does it end ?
+	time_t time; // how many ticks there have been
 	mod_t *mods; // the boot modules
 	size_t mod_c; // how many boot modules are there ?
 	arch_system_t arch; // architecture specific stuff
@@ -35,6 +37,8 @@ typedef struct system_s {
 
 
 extern system_t system;
+
+static inline time_t get_time(void){ return system.time; }
 
 extern __thread cpu_t *my_cpu; // (and my_cpu_id: see bfos-lock.h)
 

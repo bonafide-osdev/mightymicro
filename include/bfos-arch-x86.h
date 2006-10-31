@@ -117,8 +117,6 @@ struct thread_s;
 __C bool arch_kernel_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size);
 __C bool arch_user_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size);
 
-static inline time_t get_time(void){ return 0; }
-
 __C void set_address_space(struct process_s * process);
 
 __C void switch_to_thread(struct thread_s * thread);

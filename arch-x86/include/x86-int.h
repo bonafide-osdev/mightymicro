@@ -29,6 +29,7 @@ void init_ap_idt(void); // just loads the already created idt (AP's run this!!)
 
 /* pic stuff */
 bool pic_init(void);
+bool pit_init(void); // the timer (IRQ 0), 100 times a second
 void pic_disable(void);
 bool pic_disable_irq(u8 irq);
 bool pic_enable_irq(u8 irq);

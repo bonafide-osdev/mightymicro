@@ -13,6 +13,7 @@ bool system_init(void){
 	system.process = NULL;
 	lock_init(&system.process_l);
 	system.mem_size = 0;
+	system.time = 0;
 	return arch_system_init();
 }
 
@@ -20,4 +21,11 @@ bool system_init(void){
 bool cpu_init(void){
 	my_cpu = system.cpu[0];
 	return my_cpu != NULL;
+}
+
+void time_tick(u8 irq){
+	(void)irq;
+	system.time++;
+	sched_tick(); // (wake up what's been asleep for long enough)
+	yield(); // and let something else run
 }

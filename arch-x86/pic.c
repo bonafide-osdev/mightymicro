@@ -25,7 +25,7 @@ static void pic_unmask_irq(u8 irq) {
 		outportb(0xA1, inportb(0xA1) & ~(1 << (irq - 8)));
 }
 
-static bool __attribute__((section("init"))) pit_init(void){
+bool __attribute__((section("init"))) pit_init(void){
 	outportb(0x43, 0x34);
 	outportb(0x40, (0x1234dd / 100) % 256);
 	outportb(0x40, (0x1234dd / 100) / 256);
@@ -66,13 +66,13 @@ void pic_disable(void){
 }
 
 bool pic_enable_irq(u8 irq){
-	if (irq == 0 || irq > 15) return false;
+	if (irq > 15) return false;
 	pic_unmask_irq(irq);
 	return true;
 }
 
 bool pic_disable_irq(u8 irq){
-	if (irq == 0 || irq > 15) return false;	
+	if (irq > 15) return false;	
 	pic_mask_irq(irq);
 	return true;
 }
