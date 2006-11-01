@@ -116,3 +116,6 @@ bool ioapic_enable_irq(u8 irq);
 bool ioapic_disable_irq(u8 irq);
 // connect irq (irq) to processor interrupt (intr)
 bool ioapic_redirect_irq(u8 irq, u8 intr);
+
+// Set the time from the clock that keeps going (cmos.c)
+void init_time(void);

@@ -12,9 +12,13 @@ typedef struct {
 	u8 base1;
 } __attribute__((packed)) gdt_descriptor;
 
-// (these are in gdt.inc: one for each processor)
-extern gdt_descriptor tss_area[256];
-extern u32 tss_offset; // where they start in the gdt
+// Each processor has its own, for the last two
+#define GDT_ENTRIES 7
+#define GDT_TLS 5
+#define GDT_TSS 6
+extern gdt_descriptor gdt[GDT_ENTRIES]; // the first processor's (in gdt.inc)
+gdt_descriptor *my_gdt(void); // this one's
+void gdt_set_base(gdt_descriptor *d, pointer base);
 
 // This processor's
 void tss_init(void);

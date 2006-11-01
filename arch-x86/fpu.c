@@ -38,24 +38,31 @@ static inline void clear_ts(void){
 	__asm__ volatile("clts");
 }
 
+// Each processor needs this
+void fpu_init_cpu(void){
+	if(has_fxfpu){
+		write_cr4(read_cr4() | CR4_OSFXSR | (cpuid_check_flag(25) ? CR4_OSXMMEXCPT : 0));
+	}
+	write_cr0((read_cr0() & ~(CR0_EM | CR0_TS)) | CR0_MP | CR0_NE);
+	__asm__ volatile("fninit");
+	write_cr0(read_cr0() | CR0_TS);
+}
+
 bool __attribute__((section("init"))) fpu_init(void){
 	if(!(read_cr0() & CR0_ET)){
 		debug_printf("Get a processor with a floating point unit !!!!\n");
 		return false;
 	}
 	has_fxfpu = cpuid_check_flag(24);
-	if(has_fxfpu){
-		write_cr4(read_cr4() | CR4_OSFXSR | (cpuid_check_flag(25) ? CR4_OSXMMEXCPT : 0));
-	}
-	write_cr0((read_cr0() & ~(CR0_EM | CR0_TS)) | CR0_MP | CR0_NE);
-	__asm__ volatile("fninit");
+	fpu_init_cpu();
 	if(has_fxfpu){ // (all 0 other than these, so nothing's left from boot)
 		fpu_clean.data[0] = 0x37F; // the FPU's control word, as fninit leaves it
 		fpu_clean.data[6] = 0x1F80; // and SSE's
 	}else{
+		clear_ts();
 		__asm__ volatile("fnsave %0" : "=m"(fpu_clean));
+		write_cr0(read_cr0() | CR0_TS);
 	}
-	write_cr0(read_cr0() | CR0_TS);
 	return true;
 }
 

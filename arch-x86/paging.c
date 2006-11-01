@@ -12,6 +12,10 @@
 // it's held, but not the other way around
 static lock_t paging_lock;
 
+// A page of the kernel's address space, for pagefault_handler to fill a new page in
+// before it's mapped. (With paging_lock. Only what's below the heap isn't used)
+#define WINDOW KERNEL_START
+
 // This gives a pointer to a page table entry
 static inline pointer * page_address(u32 dir, u32 table) {
 	return (pointer *)(PAGE_TABLES + PAGE_SIZE * dir + 4 * table);
@@ -50,7 +54,7 @@ bool __attribute__((section("init"))) paging_init(void){
 }
 
 // initldr mapped them where they are, below the kernel. (The rest of what's there
-// is its own code, which isn't writable: the other processors are in it)
+// is its own code, which isn't writable: the other processors come from there)
 size_t paging_free_info(void){
 	size_t pages = 0;
 	for(u32 dir = 0; dir < KERNEL_TABLES; dir++){
@@ -84,7 +88,10 @@ bool paging_map(pointer virt, pointer phys, pointer mode){
 	touch_page_table(idx_dir, mode);
 	pointer old = *(page_address(idx_dir,idx_table));
 	*(page_address(idx_dir,idx_table)) = phys | mode; // map in the new page
-	resetpg(virt); // update the cache (probably should tell other processors about this too ....)
+	resetpg(virt); // update the cache
+	if(old & PRESENT){
+		flush_others(virt);
+	}
 	lock_release(&paging_lock);
 	if(old & PRESENT){ // was a page already mapped in
 		mm_phys_free(old & PAGE_MASK); // deals with all the ref counting
@@ -114,7 +121,8 @@ void paging_set_flags(pointer virt, u16 mode){
 	lock_grab(&paging_lock);
 	if(*(page_table_address(idx_dir)) & PRESENT){ // is there even a page table ?
 		*(page_address(idx_dir,idx_table)) = (*(page_address(idx_dir,idx_table)) & PAGE_MASK) | mode;
-		resetpg(virt); // update the cache (probably should tell other processors about this too ....)
+		resetpg(virt); // update the cache
+		flush_others(virt);
 	}
 	lock_release(&paging_lock);
 }
@@ -127,7 +135,10 @@ void paging_unmap(pointer virt){
 	if(*(page_table_address(idx_dir)) & PRESENT){ // is there even a page table ?
 		old = *(page_address(idx_dir,idx_table)) & PAGE_MASK;
 		*(page_address(idx_dir,idx_table)) = 0; // (its gone)
-		resetpg(virt); // update the cache (probably should tell other processors about this too ....)
+		resetpg(virt); // update the cache
+		if(old != 0){
+			flush_others(virt);
+		}
 	}
 	lock_release(&paging_lock);
 	if(old != 0){ // (not until nothing can be using it)
@@ -199,41 +210,71 @@ void set_address_space(struct process_s * process){
 	}
 }
 
+// Fill in a new page: with 0s, or a copy of another one. (It doesn't tell the other
+// processors about WINDOW: each of them flushes it before it uses it)
+static void fill_page(pointer page, const void *from){
+	pointer *entry = page_address(WINDOW / 0x400000, (WINDOW % 0x400000) / PAGE_SIZE);
+	*entry = page | WRITABLE | PRESENT;
+	resetpg(WINDOW);
+	if(from == NULL){
+		memset((void *)WINDOW, 0, PAGE_SIZE);
+	}else{
+		memcpy((void *)WINDOW, from, PAGE_SIZE);
+	}
+	*entry = 0;
+	resetpg(WINDOW);
+}
+
+#define PF_WRITE 2 // (these are in its error code)
+#define PF_USER 4
+
+// Give addr a page, or a copy that can be written to. false if it can't have one
+static bool page_in(pointer addr, u32 error){
+	bool user = (addr >= system.u_virt_start && addr < system.u_virt_stop);
+	// (the kernel's are its heap, and what's known about physical memory)
+	bool kernel = !(error & PF_USER) && ((addr >= system.k_virt_start && addr < system.k_virt_stop) ||
+		(addr >= phys_ref && addr < PAGE_TABLES));
+	if(!user && !kernel){
+		return false;
+	}
+	addr &= PAGE_MASK;
+	pointer needs = PRESENT | ((error & PF_WRITE) ? WRITABLE : 0) | ((error & PF_USER) ? USER_MODE : 0);
+	pointer entry = get_entry(addr);
+	if((entry & needs) == needs){
+		resetpg(addr); // another processor has just done it
+		return true;
+	}
+	if(kernel && (entry & PRESENT)){
+		return false;
+	}
+	pointer page = mm_phys_alloc();
+	if(page == 0){
+		return false;
+	}
+	// (when it's there already, it's been written to but it isn't writable. It's
+	// filled in before it's mapped, as then other processors can use it.
+	// Reference counts start at 0, but the boot loader leaves things in memory)
+	fill_page(page, (entry & PRESENT) ? (const void *)addr : NULL);
+	paging_map(addr, page, (user ? USER_MODE : 0) | WRITABLE | PRESENT);
+	mm_phys_free(page); // (the mapping keeps it now)
+	return true;
+}
+
 // Memory is only given a page when it's first used
 void pagefault_handler(arch_stack_t *stack){
 	pointer cr2 = read_cr2();
-	pointer page = 0;
-	bool by_kernel = !(stack->cs & 3);
-
-	// (the kernel's are its heap, and what's known about physical memory)
-	if((cr2 >= system.u_virt_start && cr2 < system.u_virt_stop) ||
-	   (by_kernel && ((cr2 >= system.k_virt_start && cr2 < system.k_virt_stop) ||
-	    (cr2 >= phys_ref && cr2 < PAGE_TABLES)))){
-		page = mm_phys_alloc();
-	}
-	if(page == 0){ // a NULL pointer, or there's no memory left
+	// (it can happen with this lock already: phys.c uses what's here too)
+	lock_grab(&paging_lock);
+	bool done = page_in(cr2, stack->error);
+	lock_release(&paging_lock);
+	if(!done){ // a NULL pointer, or there's no memory left
+		lock_grab(&print_lock);
 		debug_printf("PF @ 0x%x { 0x%x in %p }\n", cr2, stack->eip, (void *)(my_cpu ? running_thread() : NULL));
 		do_debug_printf(stack);
+		lock_release(&print_lock);
 		halt();
 	}
-	cr2 &= PAGE_MASK;
-	if(cr2 >= KERNEL_START){
-		paging_map(cr2, page, WRITABLE | PRESENT);
-		// (reference counts start at 0, but the boot loader leaves
-		// things in memory)
-		memset((void *)cr2, 0, PAGE_SIZE);
-	}else if(paging_phys_addr(cr2) != 0){
-		// written to, but it isn't writable: make a copy that is
-		pointer copy = mm_valloc(PAGE_SIZE);
-		assert(copy != 0);
-		paging_map(copy, page, WRITABLE | PRESENT);
-		memcpy((void *)copy, (void *)cr2, PAGE_SIZE);
-		paging_map(cr2, page, USER_MODE | WRITABLE | PRESENT);
-		mm_free(copy);
-	}else{
-		vus_falloc(cr2, PAGE_SIZE);
-		paging_map(cr2, page, USER_MODE | WRITABLE | PRESENT);
-		memset((void *)cr2, 0, PAGE_SIZE);
+	if(cr2 < KERNEL_START && running_thread() != NULL){
+		vus_falloc(cr2 & PAGE_MASK, PAGE_SIZE); // (it might not have been allocated)
 	}
-	mm_phys_free(page); // (the mapping keeps it now)
 }

@@ -74,6 +74,29 @@ typedef struct tss_s {
 	u16 IO_map;
 } tss_t;
 
+// Each processor's own variables are where its gs is. gcc's __thread would be
+// simpler, but it only works out where they are once in a function: that's another
+// processor's after a thread has been switched. (These read them each time)
+typedef struct cpu_vars_s {
+	struct cpu_s *cpu;
+	u32 id;
+} cpu_vars_t;
+
+static inline struct cpu_s *arch_my_cpu(void){
+	struct cpu_s *cpu;
+	__asm__ volatile("movl %%gs:%c1, %0" : "=r"(cpu) : "i"(__builtin_offsetof(cpu_vars_t, cpu)));
+	return cpu;
+}
+
+static inline u32 arch_my_cpu_id(void){
+	u32 id;
+	__asm__ volatile("movl %%gs:%c1, %0" : "=r"(id) : "i"(__builtin_offsetof(cpu_vars_t, id)));
+	return id;
+}
+
+#define my_cpu arch_my_cpu()
+#define my_cpu_id arch_my_cpu_id()
+
 typedef struct arch_system_s {
 	pointer apic_addr;
 	pointer ioapic_addr;
@@ -95,6 +118,9 @@ typedef struct arch_thread_s {
 } arch_thread_t;
 
 __C bool arch_system_init(void);
+
+// Start using the first processor
+__C bool cpu_init(void);
 
 __C bool arch_task_init(void);
 
@@ -120,6 +146,12 @@ __C bool arch_user_thread_create(struct thread_s * thread, pointer start, pointe
 __C void set_address_space(struct process_s * process);
 
 __C void switch_to_thread(struct thread_s * thread);
+
+// There's been a tick: only one processor gets it, so tell the others
+__C void arch_tick(void);
+
+// Have all the processors run threads (when they have none, they wait for one)
+__C bool arch_start_cpus(void);
 
 // There's nothing left to run
 __C void arch_no_threads(void) __attribute__((noreturn));

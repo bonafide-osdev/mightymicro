@@ -24,6 +24,9 @@ typedef struct arch_thread_s {
 
 __C bool arch_system_init(void);
 
+// Start using the first processor
+__C bool cpu_init(void);
+
 __C bool arch_task_init(void);
 
 // When everything's started: find the boot modules, and free what was only
@@ -48,6 +51,15 @@ __C bool arch_user_thread_create(struct thread_s * thread, pointer start, pointe
 __C void set_address_space(struct process_s * process);
 
 __C void switch_to_thread(struct thread_s * thread);
+
+// (there's one of each, but the tests have more threads)
+extern __thread struct cpu_s *my_cpu;
+extern __thread unsigned int my_cpu_id;
+
+static inline void arch_tick(void){}
+
+// (there's one processor, and it's running)
+static inline bool arch_start_cpus(void){ return true; }
 
 // There's nothing left to run
 __C void arch_no_threads(void) __attribute__((noreturn));

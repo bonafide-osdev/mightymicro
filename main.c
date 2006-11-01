@@ -5,7 +5,14 @@
 
 #include "bfos-all.h"
 
+#define TEST_THREADS 10
+
+static process_t *test_procs[2];
+// Every thread sends two messages to the other process, and each cap is answered
+static atomic_t to_receive[2] = { TEST_THREADS / 2 * 3, TEST_THREADS / 2 * 3 };
+
 static void thread(thread_t * t){
+	atomic_t *left = &to_receive[t->process == test_procs[1]];
 	cap_id my_caps[2];
 	// Its process's first cap is for the other process
 	cap_id other;
@@ -25,12 +32,16 @@ static void thread(thread_t * t){
 	if(!cap_create_us(other, (pointer)gift, ipc_cap_t) || !ipc_reply(my_caps[0], (pointer)"cap", 4, &gift[0], 1)){
 		debug_printf("sending a cap FAILED\n");
 	}
-	yield();
 	// Whatever any of the other process's threads sent
 	cap_id cap = { 0 };
 	char mesg[4];
 	cap_id got;
-	while(ipc_recv(&cap, (pointer)mesg, sizeof(mesg), &got, 1, false) != 0){
+	while(atomic_read(left) > 0){
+		yield();
+		if(ipc_recv(&cap, (pointer)mesg, sizeof(mesg), &got, 1, false) == 0){
+			continue; // (one that's still coming, or that another thread's got)
+		}
+		atomic_dec(left);
 		if(got.id == 0){
 			debug_printf("ipc_recv on 0x%x got '%s'\n", cap.id, mesg);
 		}else{
@@ -97,7 +108,9 @@ int main(void){
 		debug_printf("couldn't make two processes\n");
 		return 1;
 	}
-	for(int i = 0; i < 10; i++){
+	test_procs[0] = p1;
+	test_procs[1] = p2;
+	for(int i = 0; i < TEST_THREADS; i++){
 		pointer stack = mm_valloc(STACK_SIZE);
 		thread_t * t = (stack == 0) ? NULL : kernel_thread_create((i & 1) ? p2 : p1, thread, stack, STACK_SIZE);
 		if(t == NULL){
@@ -108,6 +121,10 @@ int main(void){
 	}
 	if(!start_loader()){
 		debug_printf("couldn't start the loader\n");
+		return 1;
+	}
+	if(!arch_start_cpus()){
+		debug_printf("couldn't start the processors\n");
 		return 1;
 	}
 	lock_queues(); // (the thread unlocks them)

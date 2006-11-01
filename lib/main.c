@@ -101,6 +101,7 @@ int sprintf(char * buffer, const char * format, ...)
 }
 
 static char printed[1000];
+lock_t print_lock = { MAX_ATOMIC_T, 0 };
 
 int printf(const char *format, ...){
 	int i;
@@ -108,11 +109,11 @@ int printf(const char *format, ...){
 	va_list args;
 	va_start(args, format);
 
-	//while(grab_lock(&debug_lock)) ;
+	lock_grab(&print_lock);
 	vsprintf(printed, format, args);
 	va_end(args);
 	for(i=0;printed[i]!=0; i++)
 		debug_char(printed[i]);
-	//release_lock(&debug_lock);
+	lock_release(&print_lock);
 	return i;
 }

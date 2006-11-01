@@ -12,9 +12,9 @@
 
 #include "bfos-lib.h"
 
-#include "bfos-lock.h"
-
 #include "bfos-arch.h"
+
+#include "bfos-lock.h"
 
 #include "bfos-debug.h"
 

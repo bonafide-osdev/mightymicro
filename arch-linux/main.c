@@ -39,11 +39,20 @@ bool arch_system_init(void){
 	system.cpu_c = 1;
 	system.cpu[0] = malloc(sizeof(cpu_t));
 	system.cpu[0]->running = NULL;
+	system.cpu[0]->idle = NULL;
 	system.cpu[0]->id = 0;
 	system.cpu[0]->apic_id = 0;
 	// io controls
 	// time
 	return true;
+}
+
+__thread cpu_t *my_cpu;
+__thread unsigned int my_cpu_id = 0;
+
+bool cpu_init(void){
+	my_cpu = system.cpu[0];
+	return my_cpu != NULL;
 }
 
 bool arch_task_init(void){

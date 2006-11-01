@@ -120,9 +120,6 @@ typedef struct lock_s {
 	atomic_t count; // how many times the holder has grabbed it
 } lock_t;
 
-// (each CPU has its own)
-extern __thread atomic_t my_cpu_id;
-
 static inline void lock_init(lock_t * l) {
 	l->holder = MAX_ATOMIC_T;
 	l->count = 0;

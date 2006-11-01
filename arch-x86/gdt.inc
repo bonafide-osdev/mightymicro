@@ -2,12 +2,14 @@
 ;  this source code (making up part of the MM kernel)
 ;  is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 ;  this code is covered by the BGL (BFOS Global License)
-; This is the GDT as included by the kernel
+; This is the GDT as included by the kernel. (The other processors have copies: see
+; smp.c)
 
 segment .data
 gdtr :
    dw gdt_end-gdt-1      ; Length of the gdt
    dd gdt                      ; physical address of gdt
+global gdt
 gdt dd 0,0
 code_gdt:                       ; Code descriptor 4Gb flat segment at 0000:0000h
    dw 0x0ffff
@@ -43,19 +45,9 @@ tls_gdt:                         ; CPU-local storage
    db 0xcf
    db 0
 
-; A space to hold a TSS descriptor for each processor
-global tss_area
-tss_area:
-%rep 256
-   dw 0x0ffff
+tss_gdt:                         ; TSS (tss_init sets it up)
+   dw 0, 0
+   db 0x00, 0x89
    db 0x00
-   db 0x00
-   db 0x00   
-   db 0x89  
-   db 0xcf
-   db 0x00 
-%endrep
+   db 0
 gdt_end:
-dd 0
-global tss_offset
-tss_offset dd 0x30

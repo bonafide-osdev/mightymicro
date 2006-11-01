@@ -13,12 +13,6 @@ void __attribute__((section("init"))) entry(void){
 	halt();
 }
 
-// start.s jumps the AP's here
-void smp_entry(void){
-	arch_int_init();
-	halt();
-}
-
 void halt(void){
 	while(1) __asm__ volatile("cli; hlt");
 }
@@ -50,6 +44,7 @@ bool __attribute__((section("init"))) arch_system_init(void){
 	system.arch.apic_addr = mb_info->apic;
 	system.arch.ioapic_addr = mb_info->ioapic;
 	find_cpus();
+	init_time();
 	return mm_phys_init() && paging_init();
 }
 

@@ -4,6 +4,7 @@
 // this code is covered by the BGL (BFOS Global License)
 
 bool fpu_init(void);
+void fpu_init_cpu(void); // (for the other processors)
 // Call these before and after switching threads
 void fpu_save(void);
 void fpu_restore(void);

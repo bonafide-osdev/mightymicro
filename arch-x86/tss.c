@@ -9,20 +9,24 @@
 // The processor only gets a stack from these: threads are switched without them
 static tss_t tss[MAX_CPUS];
 
-void __attribute__((section("init"))) tss_init(void){
+void gdt_set_base(gdt_descriptor *d, pointer base){
+	d->base3 = base & 0xFFFF;
+	d->base2 = (base >> 16) & 0xFF;
+	d->base1 = base >> 24;
+}
+
+void tss_init(void){
 	tss_t *t = &tss[my_cpu_id];
 	memset(t, 0, sizeof(tss_t));
 	t->ss0 = 0x10;
 	t->IO_map = sizeof(tss_t); // (there isn't one)
 
-	gdt_descriptor *d = &tss_area[my_cpu_id];
+	gdt_descriptor *d = &my_gdt()[GDT_TSS];
 	d->limit1 = sizeof(tss_t) - 1;
 	d->gran_lim2 = 0;
-	d->base3 = (pointer)t & 0xFFFF;
-	d->base2 = ((pointer)t >> 16) & 0xFF;
-	d->base1 = (pointer)t >> 24;
+	gdt_set_base(d, (pointer)t);
 	d->access = 0x89; // (not in use)
-	__asm__ volatile("ltr %%ax" : : "a"(tss_offset + my_cpu_id * sizeof(gdt_descriptor)));
+	__asm__ volatile("ltr %%ax" : : "a"(GDT_TSS * sizeof(gdt_descriptor)) : "memory");
 }
 
 void tss_set_stack(pointer stack){

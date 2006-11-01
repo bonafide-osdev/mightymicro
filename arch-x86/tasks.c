@@ -8,7 +8,9 @@
 
 bool arch_task_init(void){
 	tss_init();
-	return arch_int_init_mm() && fpu_init();
+	if(!arch_int_init_mm() || !fpu_init()) return false;
+	smp_wait();
+	return true;
 }
 
 void switch_to_thread(struct thread_s * thread) {
@@ -70,6 +72,7 @@ bool arch_user_thread_create(struct thread_s * thread, pointer start,
 	return true;
 }
 
+// (before arch_start_cpus)
 void arch_no_threads(void){
 	debug_printf("No threads left to run\n");
 	halt();

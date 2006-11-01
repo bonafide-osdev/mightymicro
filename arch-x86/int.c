@@ -18,7 +18,7 @@ bool __attribute__((section("init"))) idt_init(void){
 		idt_enable_user_mode(i);
 
 	// IPI to re-schedule
-	idt_enable_kernel_mode(0x60); 
+	idt_enable_kernel_mode(RESCHEDULE_INT);
 	// Processor interrupts can only be called from kernel mode...
 	for (i = 0; i < 32; i++)
 		idt_enable_kernel_mode(i);
@@ -141,6 +141,11 @@ void interrupt_handler(arch_stack_t *stack) {
 		return;
 	}
 	switch(stack->interrupt){
+		case 0x2:
+			if(!flush_handler()){
+				break; // (something's wrong with the hardware)
+			}
+			return;
 		case 0x7:
 			if(my_cpu == NULL || running_thread() == NULL){
 				break; // (the kernel doesn't use it)
@@ -158,6 +163,10 @@ void interrupt_handler(arch_stack_t *stack) {
 			return;
 		case APIC_SPURIOUS_INT:
 			return;
+		case RESCHEDULE_INT:
+			eoi();
+			yield();
+			return;
 		case 0x10:
 		case 0x13:
 			fpu_fault();
@@ -165,7 +174,9 @@ void interrupt_handler(arch_stack_t *stack) {
 		default:
 			break;
 	}
+	lock_grab(&print_lock); // (so it's all together)
 	debug_printf("DIDNT UNDERSTAND 0x%x\n", stack->interrupt);
 	do_debug_printf(stack);
+	lock_release(&print_lock);
 	halt();
 }

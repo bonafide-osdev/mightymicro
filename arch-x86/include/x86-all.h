@@ -9,6 +9,7 @@
 #include "x86-mm.h"
 #include "x86-multiboot.h"
 #include "x86-paging.h"
+#include "x86-smp.h"
 #include "x86-tasks.h"
 
 #define MAX_CPUS 16

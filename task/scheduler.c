@@ -13,13 +13,16 @@ void yield(void)
 	thread_t * me = running_thread();
 	lock_queues();
 	thread_t * next = pick_thread(&runnable_queue);
-	if (next) {
-		primitive_add_thread(me, me->exit_queue);
-		switch_to_thread(next);
-		// (we've been picked again)
-	} else if (me->exit_queue != &runnable_queue) {
+	if (!next && me->exit_queue != &runnable_queue) {
 		// Out of threads to run.
-		arch_no_threads();
+		next = my_cpu->idle;
+		if (!next) arch_no_threads();
+	}
+	if (next) {
+		if (me != my_cpu->idle)
+			primitive_add_thread(me, me->exit_queue);
+		switch_to_thread(next);
+		// (we've been picked again. It can be another processor now)
 	}
 	finish_context_switch();
 }

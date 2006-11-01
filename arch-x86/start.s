@@ -17,7 +17,7 @@ extern entry
 extern smp_entry
 
 extern mb_info
-extern end_cpu_bss
+extern cpu_vars
 
 ; OK, initldr needs this ... (it maps the kernel where it's linked)
 segment .init_header
@@ -41,6 +41,8 @@ start:
 	mov eax, 0x10111D8
 	lgdt [gdtr]
 	jmp 0x08:newgdt
+; and the other processors (at the same time). They each have a stack too, but
+; don't have their own variables until smp_entry has found out which one it is
 smp_start:
 	cli
 	mov eax, 0
@@ -52,14 +54,6 @@ newgdt:
 	mov es, bx
 	mov fs, bx
 	mov ss, bx
-
-	; Set up the TLS...
-	mov ebx, end_cpu_bss
-	mov ecx, 5
-	mov edx, gdt
-	call set_gdt_base
-	mov bx, 0x28
-	mov gs, bx
 
 	; Switch on the cache if it's not on already...
 	mov ebx, cr0
@@ -76,14 +70,18 @@ newgdt:
 	cmp eax, 0x10111D8
 	jne smp_entry
 
-	; Set [end_cpu_bss] = end_cpu_bss as GCC expects it.
-	mov dword [end_cpu_bss], end_cpu_bss
- 
+	; Set up its own variables...
+	mov ebx, cpu_vars
+	mov ecx, 5
+	mov edx, gdt
+	call set_gdt_base
+	mov bx, 0x28
+	mov gs, bx
+
 	jmp entry
 
 ; Set a GDT entry to some base
-; Input: EAX = base, EDX = gdt address, ECX = index. Destroys EAX.
-global set_gdt_base
+; Input: EBX = base, EDX = gdt address, ECX = index. Destroys EBX.
 set_gdt_base:
 	mov word [edx + ecx * 8 + 2], bx
 	shr ebx, 16
