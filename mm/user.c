@@ -54,11 +54,14 @@ pointer vus_alloc(size_t size){
 }
 
 bool vus_falloc(pointer start, size_t size){
+	return running_thread() != NULL && vus_falloc_for(running_proc(), start, size);
+}
+
+bool vus_falloc_for(process_t *p, pointer start, size_t size){
 	size_t page, count;
-	if(running_thread() == NULL || !find_pages(start, size, &page, &count)){
+	if(!find_pages(start, size, &page, &count)){
 		return false;
 	}
-	process_t *p = running_proc();
 	bool unused = true;
 	lock_grab(&p->vmc_lock);
 	for(size_t i = 0; i < count && unused; i++){
@@ -78,6 +81,9 @@ void vus_free(pointer address, size_t size){
 	}
 	process_t *p = running_proc();
 	lock_grab(&p->vmc_lock);
+	for(size_t i = page; i < page + count; i++){
+		paging_unmap(system.u_virt_start + i * PAGE_SIZE); // (so it's 0 the next time)
+	}
 	set_pages(p, page, count, false);
 	lock_release(&p->vmc_lock);
 }

@@ -2,6 +2,7 @@
 # is in arch-$(ARCH):
 # - linux: the kernel is an ordinary (32-bit) program
 # - x86 (svn r1038): it's started by initldr (since svn r1119)
+# (user/ is the system calls: there's nothing to run programs in on Linux)
 # GPREFIX is the prefix of the compiler for that machine
 ARCH ?= linux
 C_CODE = main.c system.c \
@@ -55,7 +56,8 @@ task-test: $(TASK_TEST_OBJS)
 else
 # ---- x86 ----
 C_CODE += lib/main.c $(addprefix arch-x86/, apic.c cmos.c cpuid.c debug.c fpu.c int.c ioapic.c main.c memfunc.c \
-	multiboot.c paging.c phys.c pic.c smp.c tasks.c tss.c)
+	multiboot.c paging.c phys.c pic.c smp.c tasks.c tss.c) \
+	$(addprefix user/, modules.c support.c syscalls.c)
 ASM_CODE = $(addprefix arch-x86/, start.s helpers.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
 CLEAN = kernel.bin kernel.elf kernel.elf.map

@@ -47,12 +47,8 @@ bool paging_init(void);
 size_t paging_free_info(void);
 // update the access to a given page
 void paging_set_flags(pointer virt, u16 mode);
-// map the same physical page at dest that's at src, with the same flags
-bool paging_clone(pointer dest, pointer src);
 // maps a length of physical memory to a length of virtual memory
 // does it as USER_MODE | WRITABLE | PRESENT , possibly dangerous
 bool paging_map_range(pointer vaddress, pointer paddress , size_t size);
-// clone maps an entire linear range, rather than just a single page
-bool paging_copy_range(pointer vto, pointer vfrom, size_t size);
 // interrupt 14
 void pagefault_handler(arch_stack_t *stack);

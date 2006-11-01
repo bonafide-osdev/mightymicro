@@ -294,3 +294,42 @@ bool cap_destroy(cap_id cap){
 	}
 	return cap_delete(running_proc(), cap);
 }
+
+cap_id cap_create_empty(enum cap_type type){
+	process_t *me = running_proc();
+	cap_id id = { 0 };
+	lock_caps(me);
+	cap_t *c = take_cap(me->caps, type);
+	if(c != NULL){
+		c->info.process = NULL;
+		id = c->id;
+	}
+	unlock_caps(me);
+	return id;
+}
+
+void cap_fill(cap_id cap, void *object){
+	process_t *me = running_proc();
+	lock_caps(me);
+	cap_t *c = cap_find(me, cap);
+	if(c != NULL){ // (another thread can have destroyed it)
+		if(c->kernel.type == thread_cap_t){
+			c->info.thread = object;
+		}else{
+			c->info.process = object;
+		}
+	}
+	unlock_caps(me);
+}
+
+process_t *cap_find_process(cap_id cap){
+	process_t *me = running_proc();
+	process_t *p = NULL;
+	lock_caps(me);
+	cap_t *c = cap_find(me, cap);
+	if(c != NULL && c->kernel.type == process_cap_t){
+		p = c->info.process;
+	}
+	unlock_caps(me);
+	return p;
+}

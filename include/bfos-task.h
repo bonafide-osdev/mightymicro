@@ -126,9 +126,10 @@ extern queue_t runnable_queue;
 
 __C process_t *process_create(void);
 
-// stack is the thread's when it's in the kernel (a program gets its own other one)
+// stack is the thread's when it's in the kernel. user_stack is what a program's esp
+// starts as (it can be 0, and it gets one itself)
 __C thread_t *kernel_thread_create(process_t *p, void (*start)(thread_t *), pointer stack, size_t size);
-__C thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t size);
+__C thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t size, pointer user_stack);
 
 // Start the program that starts the others, if there is one (false: it can't)
 __C bool start_loader(void);

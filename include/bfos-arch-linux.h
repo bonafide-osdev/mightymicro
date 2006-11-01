@@ -45,8 +45,8 @@ __C pointer paging_create_dir(void);
 
 struct process_s;
 struct thread_s;
-__C bool arch_kernel_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size);
-__C bool arch_user_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size);
+__C bool arch_kernel_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size, pointer user_stack);
+__C bool arch_user_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size, pointer user_stack);
 
 __C void set_address_space(struct process_s * process);
 

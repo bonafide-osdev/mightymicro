@@ -32,6 +32,8 @@
 
 #include "bfos-system.h"
 
+#include "bfos-user.h"
+
 int main(void);
 
 #endif

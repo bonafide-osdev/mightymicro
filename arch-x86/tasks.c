@@ -42,8 +42,9 @@ void switch_to_thread(struct thread_s * thread) {
 }
 
 bool arch_kernel_thread_create(struct thread_s * thread, pointer start,
-	pointer stack, size_t size)
+	pointer stack, size_t size, pointer user_stack)
 {
+	(void)user_stack;
 	u32 * stack_top = (u32 *)(stack + size);
 	stack_top[-1] = (u32)thread;
 	stack_top[-2] = start;
@@ -54,14 +55,13 @@ bool arch_kernel_thread_create(struct thread_s * thread, pointer start,
 	return true;
 }
 
-// stack is for when it's in the kernel. It has to get itself another one
 bool arch_user_thread_create(struct thread_s * thread, pointer start,
-	pointer stack, size_t size)
+	pointer stack, size_t size, pointer user_stack)
 {
 	u32 * stack_top = (u32 *)(stack + size);
 	// (what iret takes)
 	stack_top[-1] = 0x23; // ss
-	stack_top[-2] = 0; // esp
+	stack_top[-2] = user_stack; // esp
 	stack_top[-3] = 0x3202; // eflags: interrupts are on, and it can use the I/O ports
 	stack_top[-4] = 0x1B; // cs
 	stack_top[-5] = start;

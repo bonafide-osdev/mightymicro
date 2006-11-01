@@ -177,7 +177,6 @@ static cap_id ipc_find_data(void){
 // gone, and so are any caps that there was no room for. The end of 'transfer' is
 // filled with 0s
 size_t ipc_recv(cap_id *c, pointer message, size_t size, cap_id *transfer, size_t transfer_max, bool block){
-	(void)block; // (should pause and wait for this ipc object)
 	size_t len = 0, clen = 0;
 	int me;
 	bool found = false;
@@ -216,6 +215,8 @@ size_t ipc_recv(cap_id *c, pointer message, size_t size, cap_id *transfer, size_
 	}
 	if(found){
 		*c = cap;
+	}else if(block){
+		yield(); // (should pause and wait for this ipc object)
 	}
 	return len;
 }

@@ -6,7 +6,7 @@
 #include "bfos-all.h"
 
 static thread_t *thread_create_common(process_t *p, pointer start, pointer stack, size_t size,
-	bool (*create)(thread_t *, pointer, pointer, size_t)){
+	bool (*create)(thread_t *, pointer, pointer, size_t, pointer), pointer user_stack){
 	thread_t *t = (thread_t *)mm_malloc(sizeof(thread_t));
 	if(t == NULL) return NULL;
 
@@ -22,7 +22,7 @@ static thread_t *thread_create_common(process_t *p, pointer start, pointer stack
 	t->entry.null_path_length = 1;
 	t->entry.priority.scalar = 0;
 
-	if(!create(t, start, stack, size)){
+	if(!create(t, start, stack, size, user_stack)){
 		mm_free((pointer)t);
 		return NULL;
 	}
@@ -37,11 +37,11 @@ static thread_t *thread_create_common(process_t *p, pointer start, pointer stack
 }
 
 thread_t *kernel_thread_create(process_t *p, void (*start)(thread_t *), pointer stack, size_t size){
-	return thread_create_common(p, (pointer)start, stack, size, arch_kernel_thread_create);
+	return thread_create_common(p, (pointer)start, stack, size, arch_kernel_thread_create, 0);
 }
 
-thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t size){
-	return thread_create_common(p, start, stack, size, arch_user_thread_create);
+thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t size, pointer user_stack){
+	return thread_create_common(p, start, stack, size, arch_user_thread_create, user_stack);
 }
 
 // Which of our threads is that cap for ? (NULL if it isn't one)
@@ -77,8 +77,8 @@ bool thread_resume(cap_id cap){
 }
 
 bool thread_sleep(pointer msec){
-	debug_printf("(%u) NOT IMPLEMENTED\n", msec);
-	return false;
+	sleep_until(get_time() + (msec + 9) / 10);
+	return true;
 }
 
 void thread_delete_self(void){

@@ -13,9 +13,13 @@ pointer mm_malloc(size_t len);
 pointer mm_realloc(pointer curr, size_t len); // move it to a block of another size (0 if there's no room: it's still there)
 void mm_free(pointer address);
 
-// user-mode stuff: the running process's memory (which isn't mapped)
+struct process_s;
+
+// user-mode stuff: the running process's memory. (Pages are mapped when they're
+// first used)
 pointer vus_alloc(size_t size); // 0 if there's no room for it
 bool vus_falloc(pointer start, size_t size); // at start: false if it's in use
+bool vus_falloc_for(struct process_s *p, pointer start, size_t size); // another process's
 void vus_free(pointer address, size_t size);
 __ENDC
 

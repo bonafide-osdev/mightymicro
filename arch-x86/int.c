@@ -14,7 +14,7 @@ bool __attribute__((section("init"))) idt_init(void){
 
 	// We leave the IRQs to irq.c
 	// Syscall handlers can be called from user mode
-	for (i = 0x40; i <= 0x5F; i++)
+	for (i = SYSCALL_INT; i < SYSCALL_INT + SYSCALLS; i++)
 		idt_enable_user_mode(i);
 
 	// IPI to re-schedule
@@ -138,6 +138,11 @@ void do_debug_printf(const arch_stack_t *stack){
 void interrupt_handler(arch_stack_t *stack) {
 	if(stack->interrupt >= 0x20 && stack->interrupt < 0x20 + IRQS){
 		irq_handler(stack->interrupt - 0x20);
+		return;
+	}
+	if(stack->interrupt >= SYSCALL_INT && stack->interrupt < SYSCALL_INT + SYSCALLS){
+		stack->eax = syscall_do(stack->interrupt - SYSCALL_INT, stack->eax, stack->esi,
+			stack->ecx, stack->edx, stack->edi);
 		return;
 	}
 	switch(stack->interrupt){

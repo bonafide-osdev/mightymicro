@@ -146,15 +146,6 @@ void paging_unmap(pointer virt){
 	}
 }
 
-bool paging_clone(pointer dest, pointer src)
-{
-	pointer entry = get_entry(src);
-	if(!(entry & PRESENT)){
-		return false;
-	}
-	return paging_map(dest, entry & PAGE_MASK, entry & (USER_MODE | WRITABLE | PRESENT));
-}
-
 pointer paging_create_dir(void){
 	pointer page_directory = mm_phys_alloc();
 	pointer *page_directory_v = (pointer *)mm_valloc(PAGE_SIZE); // somewhere to write to it
@@ -196,10 +187,12 @@ bool paging_copy_range(pointer vto, pointer vfrom, size_t size){
 		return false;
 	}
 	for(i = vto; i < (vto + size); i += PAGE_SIZE){
-		(void)*(volatile char *)(vfrom + (i - vto)); // (page it in)
-		if(!paging_clone(i, vfrom + (i - vto))){
+		pointer page = paging_grab(vfrom + (i - vto), true);
+		if(page == 0){
 			return false;
 		}
+		paging_map(i, page, USER_MODE | WRITABLE | PRESENT);
+		mm_phys_free(page); // (the mapping keeps it now)
 	}
 	return true;
 }
@@ -277,4 +270,15 @@ void pagefault_handler(arch_stack_t *stack){
 	if(cr2 < KERNEL_START && running_thread() != NULL){
 		vus_falloc(cr2 & PAGE_MASK, PAGE_SIZE); // (it might not have been allocated)
 	}
+}
+
+pointer paging_grab(pointer addr, bool write){
+	pointer page = 0;
+	lock_grab(&paging_lock);
+	if(page_in(addr, PF_USER | (write ? PF_WRITE : 0))){
+		page = get_entry(addr) & PAGE_MASK;
+		mm_phys_reference(page);
+	}
+	lock_release(&paging_lock);
+	return page;
 }

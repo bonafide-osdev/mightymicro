@@ -79,7 +79,8 @@ void arch_no_threads(void){
 	exit(0);
 }
 
-bool arch_kernel_thread_create(thread_t *thread, pointer start, pointer stack, size_t size){
+bool arch_kernel_thread_create(thread_t *thread, pointer start, pointer stack, size_t size, pointer user_stack){
+	(void)user_stack;
 	ucontext_t *context = &thread->arch.context;
 	if(getcontext(context) != 0){
 		return false;
@@ -92,11 +93,12 @@ bool arch_kernel_thread_create(thread_t *thread, pointer start, pointer stack, s
 }
 
 // (there's nothing to run programs in)
-bool arch_user_thread_create(thread_t *thread, pointer start, pointer stack, size_t size){
+bool arch_user_thread_create(thread_t *thread, pointer start, pointer stack, size_t size, pointer user_stack){
 	(void)thread;
 	(void)start;
 	(void)stack;
 	(void)size;
+	(void)user_stack;
 	return false;
 }
 

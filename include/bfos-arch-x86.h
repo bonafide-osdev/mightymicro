@@ -135,13 +135,22 @@ __C void paging_unmap(pointer addr);
 
 __C pointer paging_phys_addr(pointer vaddr);
 
+// (for system calls)
+// The page that's at a user address (it's given one if it hasn't been used yet),
+// with another reference to it: mm_phys_free it. If it's to be written to, it's one
+// that isn't shared with who can't see that. 0 if there's no memory
+__C pointer paging_grab(pointer vaddr, bool write);
+__C bool mm_phys_free(pointer page);
+// Map the pages at vfrom at vto too
+__C bool paging_copy_range(pointer vto, pointer vfrom, size_t size);
+
 // Make a new address space, for a process: 0 if there's no memory
 __C pointer paging_create_dir(void);
 
 struct process_s;
 struct thread_s;
-__C bool arch_kernel_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size);
-__C bool arch_user_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size);
+__C bool arch_kernel_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size, pointer user_stack);
+__C bool arch_user_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size, pointer user_stack);
 
 __C void set_address_space(struct process_s * process);
 
