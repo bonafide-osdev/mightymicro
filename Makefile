@@ -60,7 +60,7 @@ C_CODE += lib/main.c $(addprefix arch-x86/, apic.c cmos.c cpuid.c debug.c fpu.c 
 	$(addprefix user/, modules.c support.c syscalls.c)
 ASM_CODE = $(addprefix arch-x86/, start.s helpers.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
-CLEAN = kernel.bin kernel.elf kernel.elf.map
+CLEAN = kernel.bin kernel.elf kernel.elf.map ksyms.elf ksyms.elf.map ksyms.s ksyms.o
 
 all: kernel.bin
 
@@ -68,11 +68,29 @@ INSTALL_BINS = kernel.bin
 
 include $(BUILD_HELPERS)/Makefile.common
 
-# A flat image: its header (see arch-x86/start.s) tells initldr where to map it
-kernel.elf: $(ALL_OBJS) arch-x86/link.ld
-	@echo Linking $(@)...
-	$(Q)$(LD) --oformat elf32-i386 --no-warn-rwx-segments -o $(@) -T arch-x86/link.ld -Map $(@).map $(OBJECTS)
+# (backtraces follow the frame pointers, which the helpers leave out)
+CFLAGS += -fno-omit-frame-pointer
 
+# It's linked twice: ksyms.elf has an empty table of the kernel's functions
+# (.ksyms, for backtraces), which can only be made once it's linked, and
+# kernel.elf has the real one. The table goes after the code, so that no
+# function moves.
+LINK = $(LD) --oformat elf32-i386 --no-warn-rwx-segments -T arch-x86/link.ld
+
+ksyms.elf: $(ALL_OBJS) arch-x86/link.ld
+	@echo Linking $(@)...
+	$(Q)$(LINK) -o $(@) -Map $(@).map $(OBJECTS)
+
+ksyms.s: ksyms.elf ksyms.awk
+	@echo Making $(@)...
+	$(Q)$(GPREFIX)nm -n $(<) | awk -f ksyms.awk > $(@).tmp
+	$(Q)mv $(@).tmp $(@)
+
+kernel.elf: ksyms.elf ksyms.o
+	@echo Linking $(@)...
+	$(Q)$(LINK) -o $(@) -Map $(@).map $(OBJECTS) ksyms.o
+
+# A flat image: its header (see arch-x86/start.s) tells initldr where to map it
 kernel.bin: kernel.elf
 	@echo Making $(@)...
 	$(Q)$(OBJCOPY) -O binary $(<) $(@)

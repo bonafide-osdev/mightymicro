@@ -52,7 +52,7 @@ static void __attribute__((noreturn)) smp_run(u32 id){
 	halt(); // (it doesn't come back here)
 }
 
-// start.s jumps the AP's here
+// start.s calls this on the AP's
 void smp_entry(void){
 	while(!atomic_read(&can_setup)) short_wait();
 	for(size_t i = 1; i < system.cpu_c; i++){

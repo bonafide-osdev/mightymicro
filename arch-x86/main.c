@@ -6,7 +6,7 @@
 #include "bfos-all.h"
 #include "x86-all.h"
 
-// start.s jumps the BP to here
+// start.s calls this on the BP
 void __attribute__((section("init"))) entry(void){
 	arch_int_init();
 	main();

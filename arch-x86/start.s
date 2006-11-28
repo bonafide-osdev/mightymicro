@@ -68,7 +68,7 @@ newgdt:
 	
 	; Are we the BP?
 	cmp eax, 0x10111D8
-	jne smp_entry
+	jne ap
 
 	; Set up its own variables...
 	mov ebx, cpu_vars
@@ -78,7 +78,9 @@ newgdt:
 	mov bx, 0x28
 	mov gs, bx
 
-	jmp entry
+	call entry ; (it doesn't return, but backtraces look for where it would)
+ap:
+	call smp_entry
 
 ; Set a GDT entry to some base
 ; Input: EBX = base, EDX = gdt address, ECX = index. Destroys EBX.

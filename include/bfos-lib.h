@@ -31,9 +31,16 @@ void * memmove(void * to, const void * from, size_t n);
 size_t strlen(const char * s);
 int strcmp(const char * s1, const char * s2);
 
+// Print the functions that called each other, from the one with this ebp (0: from
+// the caller)
+void debug_backtrace(pointer ebp);
+// The function that an address is in, and how far into it
+const char *ksyms_getsym(pointer address, size_t *offset);
+
 #define assert(expr) do { \
 	if (!(expr)) { \
 		printf("Assertion failed at %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+		debug_backtrace(0); \
 		halt(); \
 	} \
 } while(0)

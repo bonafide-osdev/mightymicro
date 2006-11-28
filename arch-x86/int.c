@@ -131,6 +131,12 @@ void do_debug_printf(const arch_stack_t *stack){
 	read_cr2(),
 	read_cr3()
 	);
+	if(!program){
+		size_t offset;
+		const char *name = ksyms_getsym(stack->eip, &offset);
+		debug_printf("in <%s+0x%x>, from:\n", name, (u32)offset);
+		debug_backtrace(stack->ebp);
+	}
 }
 
 // stack has the interrupted code's registers. (It's part of the running thread's,

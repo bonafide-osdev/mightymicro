@@ -6,3 +6,6 @@
 /kernel.bin
 /kernel.elf
 /kernel.elf.map
+/ksyms.elf
+/ksyms.elf.map
+/ksyms.s
