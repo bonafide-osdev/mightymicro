@@ -141,6 +141,10 @@ __C pointer paging_phys_addr(pointer vaddr);
 // that isn't shared with who can't see that. 0 if there's no memory
 __C pointer paging_grab(pointer vaddr, bool write);
 __C bool mm_phys_free(pointer page);
+// Get these pages, with a reference to each. false if something has one of them
+__C bool mm_phys_grab_range(pointer start, size_t size);
+// Map physical memory for the running process
+__C bool paging_map_range(pointer vaddress, pointer paddress, size_t size);
 // Map the pages at vfrom at vto too
 __C bool paging_copy_range(pointer vto, pointer vfrom, size_t size);
 

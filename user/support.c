@@ -81,6 +81,22 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack){
 	return true;
 }
 
+pointer phys_grab_range(pointer start, size_t size){
+	pointer address = vus_alloc(size);
+	if(address == 0){
+		return 0;
+	}
+	if(!mm_phys_grab_range(start, size)){
+		vus_free(address, size);
+		return 0;
+	}
+	paging_map_range(address, start, size);
+	for(size_t i = 0; i < size; i += PAGE_SIZE){
+		mm_phys_free(start + i); // (the mapping keeps it now)
+	}
+	return address;
+}
+
 bool wait_irq(pointer irq){
 	debug_printf("wait_irq: not implemented (%u)\n", irq);
 	return false;

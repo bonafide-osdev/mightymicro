@@ -21,7 +21,8 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			if(!check_addr(a, b)) return false;
 			vus_free(a, b);
 			return true;
-		// (2 is palloc ( address , size ), and isn't there yet)
+		case 2: // palloc ( address , size )
+			return phys_grab_range(a, b);
 		case 3: // virt_copy ( src , dest , size )
 			return check_addr(a, c) && check_addr(b, c) && paging_copy_range(b, a, c);
 		case 4: // get_module_name ( index , name , name_length , module_size )

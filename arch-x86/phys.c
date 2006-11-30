@@ -10,6 +10,7 @@
 // initldr made these (they're described there, in phys.c):
 static volatile pointer *volatile phys_stack; // the free pages. It ends on 4 meg
 static u32 *phys_refcounter; // how many references there are to each page
+#define NOT_RAM 0x80000000 // (part of the count) it's a device's: it's never given out
 
 // Paging can need physical memory while it has its own lock, so nothing here can
 // cause a page fault (which paging would deal with) while it has this one
@@ -29,7 +30,7 @@ u32 mm_phys_reference(pointer page){
 }
 
 u32 mm_phys_refcount(pointer page){
-	return *(volatile u32 *)&phys_refcounter[page / PAGE_SIZE];
+	return *(volatile u32 *)&phys_refcounter[page / PAGE_SIZE] & ~NOT_RAM;
 }
 
 pointer mm_phys_alloc(void){
@@ -60,15 +61,52 @@ bool mm_phys_free(pointer page){
 		if((pointer)(phys_stack - 1) / PAGE_SIZE == (pointer)top / PAGE_SIZE) break;
 		lock_release(&phys_lock);
 	}
-	assert(phys_refcounter[page / PAGE_SIZE] != 0); // (it's free already)
+	u32 *count = &phys_refcounter[page / PAGE_SIZE];
+	assert((*count & ~NOT_RAM) != 0); // (it's free already)
 	// Decrement reference and free if there are no more refs
-	bool last = (--phys_refcounter[page / PAGE_SIZE] == 0);
-	if(last){
+	--*count;
+	bool last = ((*count & ~NOT_RAM) == 0);
+	if(*count == NOT_RAM){
+		*count = 0;
+	}else if(last){
 		--phys_stack;
 		*phys_stack = page;
 	}
 	lock_release(&phys_lock);
 	return last;
+}
+
+bool mm_phys_grab_range(pointer start, size_t size){
+	if(start % PAGE_SIZE != 0 || size == 0 || size - 1 > MAX_UNSIGNED - start){
+		return false;
+	}
+	pointer first = start / PAGE_SIZE, last = (start + (size - 1)) / PAGE_SIZE;
+	for(pointer page = first; page <= last; page++){
+		touch(&phys_refcounter[page]);
+	}
+	lock_grab(&phys_lock);
+	bool unused = true;
+	for(pointer page = first; page <= last && unused; page++){
+		unused = (phys_refcounter[page] == 0);
+	}
+	if(unused){
+		for(pointer page = first; page <= last; page++){
+			phys_refcounter[page] = NOT_RAM | 1;
+		}
+		// What's RAM is on the stack. The top one replaces it (this has looked at
+		// that one already)
+		for(volatile pointer *p = phys_stack; (pointer)p % 0x400000 != 0; p++){
+			pointer page = *p / PAGE_SIZE;
+			if(page >= first && page <= last){
+				phys_refcounter[page] = 1;
+				*p = *phys_stack;
+				*phys_stack = 0;
+				++phys_stack;
+			}
+		}
+	}
+	lock_release(&phys_lock);
+	return unused;
 }
 
 bool __attribute__((section("init"))) mm_phys_init(void){
