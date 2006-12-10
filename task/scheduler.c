@@ -8,6 +8,16 @@
 queue_t runnable_queue = {0};
 queue_t finished_queue = {0};
 
+// Run another thread. (The queues are locked)
+static void leave_to(thread_t * next)
+{
+	thread_t * me = running_thread();
+	if (me != my_cpu->idle)
+		primitive_add_thread(me, me->exit_queue);
+	switch_to_thread(next);
+	// (we've been picked again. It can be another processor now)
+}
+
 void yield(void)
 {
 	thread_t * me = running_thread();
@@ -18,12 +28,17 @@ void yield(void)
 		next = my_cpu->idle;
 		if (!next) arch_no_threads();
 	}
-	if (next) {
-		if (me != my_cpu->idle)
-			primitive_add_thread(me, me->exit_queue);
-		switch_to_thread(next);
-		// (we've been picked again. It can be another processor now)
-	}
+	if (next)
+		leave_to(next);
+	finish_context_switch();
+}
+
+void yield_to(thread_t * thread)
+{
+	lock_queues();
+	assert(thread != NULL && thread != running_thread());
+	assert(thread->entry.queue == NULL && thread->entry.parent == NULL); // (it's on one)
+	leave_to(thread);
 	finish_context_switch();
 }
 

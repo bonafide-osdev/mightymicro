@@ -107,6 +107,10 @@ __C void sched_tick(void);
 // is scheduled again.
 __C void yield(void);
 
+// Like yield, but switch to a specific thread.
+// The thread mustn't be on a queue already.
+__C void yield_to(thread_t * thread);
+
 // Change the queue that the current thread will be put on
 // when it yields.
 __C void wait_on_yield(queue_t * queue);
