@@ -5,7 +5,6 @@
 
 #include "bfos-all.h"
 
-
 bool ipc_init(void){
 	return true;
 }
@@ -20,10 +19,19 @@ ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]){
 		ico->mesgs[i] = NULL; // nothing yet
 		ico->waiting[i] = 0;
 		ico->proc[i] = proc[i];
-		ico->thread[i] = NULL;
 		ico->cap[i] = caps[i];
 	}
 	return ico;
+}
+
+void ipc_wake(process_t *p){
+	thread_t *t;
+	lock_queues();
+	p->ipc_wakes++;
+	while((t = pick_thread(&p->ipc_queue)) != NULL){
+		add_thread(t, &runnable_queue);
+	}
+	unlock_queues();
 }
 
 int ipc_object_end(ipc_cap_object_t *ico, process_t *p, cap_id cap){
@@ -58,11 +66,12 @@ ipc_mesg_t *ipc_object_close(ipc_cap_object_t *ico, int side){
 	ico->mesgs[side] = NULL;
 	ico->waiting[side] = 0;
 	ico->proc[side] = NULL;
-	ico->thread[side] = NULL;
-	bool gone = (ico->proc[!side] == NULL); // (then nothing is waiting for that end either)
+	process_t *other = ico->proc[!side]; // (if it's gone, nothing is waiting for that end either)
 	lock_release(&ico->lock);
-	if(gone){
+	if(other == NULL){
 		mm_free((pointer)ico);
+	}else{
+		ipc_wake(other);
 	}
 	return waiting;
 }
@@ -130,6 +139,7 @@ bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_
 		mm_free((pointer)im);
 		return false; // this isnt a valid cap for this op
 	}
+	process_t *other = NULL;
 	bool ret = can_send(ico, !me, mesg_size(size, transfer_max));
 	if(ret && transfer_max > 0){
 		lock_release(&ico->lock); // (cap_move needs it)
@@ -150,10 +160,14 @@ bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_
 		}
 		*last = im;
 		ico->waiting[!me] += mesg_size(size, transfer_max);
+		other = ico->proc[!me];
 	}else{
 		mm_free((pointer)im);
 	}
 	lock_release(&ico->lock);
+	if(other != NULL){
+		ipc_wake(other);
+	}
 	return ret;
 }
 
@@ -176,7 +190,7 @@ static cap_id ipc_find_data(void){
 // the rest is for the next time. Once all of that is received the message is
 // gone, and so are any caps that there was no room for. The end of 'transfer' is
 // filled with 0s
-size_t ipc_recv(cap_id *c, pointer message, size_t size, cap_id *transfer, size_t transfer_max, bool block){
+static size_t receive(cap_id *c, pointer message, size_t size, cap_id *transfer, size_t transfer_max, bool *can_wait){
 	size_t len = 0, clen = 0;
 	int me;
 	bool found = false;
@@ -186,7 +200,9 @@ size_t ipc_recv(cap_id *c, pointer message, size_t size, cap_id *transfer, size_
 		cap = ipc_find_data();
 	}
 	ipc_cap_object_t *ico = ipc_grab_object(cap, &me);
+	*can_wait = (c->id == 0); // (another end could still appear)
 	if(ico != NULL){
+		if(ico->proc[!me] != NULL) *can_wait = true;
 		ipc_mesg_t *im = ico->mesgs[me];
 		if(im != NULL){
 			found = true;
@@ -215,10 +231,27 @@ size_t ipc_recv(cap_id *c, pointer message, size_t size, cap_id *transfer, size_
 	}
 	if(found){
 		*c = cap;
-	}else if(block){
-		yield(); // (should pause and wait for this ipc object)
+		*can_wait = false;
 	}
 	return len;
+}
+
+size_t ipc_recv(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max, bool block){
+	process_t *p = running_proc();
+	while(true){
+		bool can_wait;
+		u32 wakes = p->ipc_wakes;
+		size_t len = receive(cap, message, size, transfer, transfer_max, &can_wait);
+		if(!block || !can_wait){
+			return len;
+		}
+		lock_queues();
+		if(p->ipc_wakes == wakes){
+			wait_on_locked(&p->ipc_queue);
+		}else{ // there's something new since we looked
+			unlock_queues();
+		}
+	}
 }
 
 size_t ipc_send(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max){

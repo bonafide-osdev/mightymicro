@@ -21,7 +21,6 @@ typedef struct ipc_cap_object_s {
 	ipc_mesg_t *mesgs[2]; // one message queue for each end
 	size_t waiting[2]; // how much memory each queue uses
 	struct process_s *proc[2]; // which 2 processes use this object
-	struct thread_s *thread[2]; // which threads are waiting for this object
 	cap_id cap[2]; // what the capid's are in each process
 	lock_t lock; // (grab an end's cap table first, so that it isn't freed meanwhile)
 } ipc_cap_object_t;
@@ -37,6 +36,10 @@ __BEGINC
 // (these are NULL if there's no memory for one)
 ipc_cap_object_t *ipc_object_create(cap_id caps[2], struct process_s *proc[2]);
 ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], struct process_s *proc[2]);
+
+// There's something new for this process's threads that are waiting in ipc_recv
+// (a message, or that an end is gone): they look again
+void ipc_wake(struct process_s *p);
 
 // Which end of it a process's cap is, or -1
 int ipc_object_end(ipc_cap_object_t *ico, struct process_s *p, cap_id cap);
@@ -55,7 +58,8 @@ bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_
 // Receive a message (or up to size bytes of it: the rest is for the next time)
 // from cap, or if it's 0, from any cap: it's set to which. The caps that came
 // with it go in transfer, which is filled up with 0s: any more are destroyed
-// when all of the message is received. Returns its size
+// when all of the message is received. Returns its size, or 0 if there isn't one
+// (with block, it waits for one, unless cap can't get any more)
 size_t ipc_recv(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max, bool block);
 // Send a message, and get the answer in its place
 size_t ipc_send(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max);

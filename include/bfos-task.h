@@ -64,6 +64,11 @@ typedef struct process_s {
 	lock_t vmc_lock;
 	cap_table_t *caps;
 
+	// Its threads that are waiting to receive something, and how many times they've
+	// been told to look (the queues' lock is for these).
+	queue_t ipc_queue;
+	volatile u32 ipc_wakes;
+
 	// This process's place in the list of processes.
 	struct process_s * next, * prev;
 } process_t;

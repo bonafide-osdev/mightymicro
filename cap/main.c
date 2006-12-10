@@ -158,6 +158,7 @@ static bool put_cap(process_t *p, cap_id cap){
 bool cap_delete(process_t *p, cap_id cap){
 	lock_caps(p);
 	bool deleted = put_cap(p, cap);
+	ipc_wake(p); // (a thread could be waiting for it)
 	// The messages that were waiting for it can have caps too, and nobody will
 	// know their ids now. (Each one can add more messages)
 	while(p->caps->dropped != NULL){
@@ -269,6 +270,7 @@ cap_id cap_move(cap_id cap_donate, cap_id cap_to){
 	}
 	cap_t moving = *don; // (a copy, as take_cap can move the table)
 	cap_t *new = take_cap(to->caps, moving.kernel.type);
+	bool moved = (new != NULL && moving.kernel.type == ipc_cap_t);
 	if(new != NULL){
 		new_id = new->id;
 		new->info = moving.info;
@@ -285,6 +287,10 @@ cap_id cap_move(cap_id cap_donate, cap_id cap_to){
 		put_cap(me, cap_donate);
 	}
 	unlock_both_caps(me, to);
+	if(moved){ // whoever's waiting for it can't get anything now, and there can be messages for 'to'
+		ipc_wake(me);
+		ipc_wake(to);
+	}
 	return new_id;
 }
 
