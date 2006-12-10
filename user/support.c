@@ -96,8 +96,3 @@ pointer phys_grab_range(pointer start, size_t size){
 	}
 	return address;
 }
-
-bool wait_irq(pointer irq){
-	debug_printf("wait_irq: not implemented (%u)\n", irq);
-	return false;
-}

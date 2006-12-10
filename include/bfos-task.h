@@ -121,6 +121,11 @@ __C void set_priority_on_yield(union queue_priority priority);
 // wait_on(queue) is equivalent to wait_on_yield(queue); yield().
 __C void wait_on(queue_t * queue);
 
+// The same, when the queues are locked already (once), which they aren't
+// afterwards. Whatever was true when they were locked still is when the
+// thread's on the queue, so nothing can try to wake it before that.
+__C void wait_on_locked(queue_t * queue);
+
 // Do the stuff that a thread should do as soon as it gets control
 // (unlocking the queues, for example). Meant for use in yield(),
 // mainly.

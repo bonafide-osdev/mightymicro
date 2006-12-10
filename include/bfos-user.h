@@ -24,5 +24,4 @@ cap_id us_process_create(bool force_local, pointer machine_type, size_t mt_size)
 bool process_map(cap_id cap, pointer start, pointer lstart, size_t size);
 bool process_thread_create(cap_id cap, pointer start, pointer stack);
 
-bool wait_irq(pointer irq);
 __ENDC

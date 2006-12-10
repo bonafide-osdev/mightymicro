@@ -18,10 +18,10 @@ static void leave_to(thread_t * next)
 	// (we've been picked again. It can be another processor now)
 }
 
-void yield(void)
+// (The queues are locked)
+static void yield_locked(void)
 {
 	thread_t * me = running_thread();
-	lock_queues();
 	thread_t * next = pick_thread(&runnable_queue);
 	if (!next && me->exit_queue != &runnable_queue) {
 		// Out of threads to run.
@@ -31,6 +31,12 @@ void yield(void)
 	if (next)
 		leave_to(next);
 	finish_context_switch();
+}
+
+void yield(void)
+{
+	lock_queues();
+	yield_locked();
 }
 
 void yield_to(thread_t * thread)
@@ -63,6 +69,12 @@ void set_priority_on_yield(union queue_priority priority)
 
 void wait_on(queue_t * queue)
 {
+	lock_queues();
+	wait_on_locked(queue);
+}
+
+void wait_on_locked(queue_t * queue)
+{
 	wait_on_yield(queue);
-	yield();
+	yield_locked();
 }

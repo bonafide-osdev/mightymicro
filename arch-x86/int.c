@@ -72,7 +72,9 @@ bool int_off(u8 irq){
 
 #define IRQS 16
 static kernel_irq_handler irq_handlers[IRQS];
-static thread_t *irq_threads[IRQS]; // what's waiting for each one
+// (the queues' lock is for these too)
+static queue_t irq_queue[IRQS]; // what's waiting for each one
+static bool irq_missed[IRQS]; // there's been one, when nothing was
 
 bool set_kernel_irq(u8 irq, kernel_irq_handler handler){
 	if(irq >= IRQS) return false;
@@ -80,24 +82,38 @@ bool set_kernel_irq(u8 irq, kernel_irq_handler handler){
 	return int_on(irq);
 }
 
-bool set_irq(u8 irq, struct thread_s *t){
-	if(irq == 0 || irq >= IRQS || irq_threads[irq] != NULL) return false;
-	irq_threads[irq] = t;
-	return int_on(irq);
+bool wait_irq(pointer irq){
+	if(irq == 0 || irq >= IRQS) return false; // (0's the kernel's)
+	lock_queues();
+	bool on = int_on(irq);
+	if(!on || irq_missed[irq]){
+		irq_missed[irq] = false;
+		unlock_queues();
+		return on;
+	}
+	wait_on_locked(&irq_queue[irq]);
+	return true;
 }
 
 static void irq_handler(u8 irq){
-	if(irq != 0) debug_printf("Got IRQ %i\n", irq);
-
-	thread_t *t = irq_threads[irq];
-	irq_threads[irq] = NULL; // (it has to ask again for the next one)
-	if(t != NULL && irq_handlers[irq] == NULL){
-		int_off(irq); // the device wants something until the thread's dealt with it
+	if(irq_handlers[irq] == NULL){
+		lock_queues();
+		thread_t *t = pick_thread(&irq_queue[irq]);
+		bool missed = (t == NULL);
+		if(missed){
+			// It's off until something waits for it again, as a device can keep
+			// asking until it's dealt with. (The ioapic forgets those that come
+			// while it's off, but one's enough)
+			irq_missed[irq] = true;
+			int_off(irq);
+		}
+		for(; t != NULL; t = pick_thread(&irq_queue[irq])){
+			add_thread_with_priority(t, &runnable_queue, finished_yesterday);
+		}
+		unlock_queues();
+		if(missed) debug_printf("Got IRQ %i\n", irq);
 	}
 	eoi(); // (before the handler, as that can switch threads)
-	if(t != NULL){
-		add_thread(t, &runnable_queue);
-	}
 	if(irq_handlers[irq] != NULL){
 		irq_handlers[irq](irq);
 	}
