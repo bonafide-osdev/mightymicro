@@ -23,3 +23,19 @@ pointer paging_create_dir(void){
 pointer paging_phys_addr(pointer vaddr){
 	return vaddr;
 }
+
+// (there's nobody to share it with)
+pointer paging_new_table(void){
+	return 0;
+}
+
+void paging_free_table(pointer table){
+	(void)table;
+}
+
+void paging_set_table(struct process_s *p, pointer virt, pointer table, bool empty){
+	(void)p;
+	(void)virt;
+	(void)table;
+	(void)empty;
+}

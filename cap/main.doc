@@ -53,13 +53,13 @@ SPEED: 	O(1)
 LOCKING: p's cap table must be locked, for as long as the pointer is used (the table can move)
 
 bool cap_delete(process_t *p , cap_id cap):
-	deletes given cap_id from the given process's list, and closes its end if its an ipc cap. A cap whose versions are used up is never used again
+	deletes given cap_id from the given process's list, and closes its end if its an ipc or ipmm cap. A cap whose versions are used up is never used again
 FAULTS: (none)
 CHECKS: (as cap_find)
 SPEED: 	O(1)
 LOCKING: grab/release the cap table lock
 
-bool cap_create_us( cap_id cap  , pointer caps , enum cap_type ct):
+bool cap_create_us( cap_id cap  , pointer caps , enum cap_type ct , size_t size):
 	creates a cap of given type (atm only ipc or ipmm) in the process that is associated with the given cap, stores the 2 new cap_ids in the address in caps
 FAULTS: does not check that caps is in user space
 CHECKS: checks if the required ct is ipc or ipmm, checks if the cap is valid (index && version), the other cap provides a valid process_t pointer, that the new caps are created succesfully, checks that the ip(c/mm)_object_create generates correctly
@@ -75,7 +75,7 @@ LOCKING: locks the cap tables in the local and remote processes at the same time
 
 bool cap_destroy( cap_id cap ):
 	destroys a cap in the current process
-FAULTS:	ipmm caps arent shutdown (there cant be any yet)
+FAULTS:	(none)
 CHECKS: if running_thread() is valid, cap_delete checks the cap
 SPEED:	(same as cap_delete)
 LOCKING: (none required)

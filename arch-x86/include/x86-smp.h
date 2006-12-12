@@ -12,6 +12,7 @@ void smp_wait(void);
 // A page isn't mapped where it was any more, or can't be written to: the other
 // processors might still remember that it is. This returns once none does. (With
 // paging_lock)
+#define FLUSH_ALL 0 // (nothing's ever there)
 void flush_others(pointer virt);
 // Interrupt 2 (NMI), which that uses. false: it wasn't for that
 bool flush_handler(void);

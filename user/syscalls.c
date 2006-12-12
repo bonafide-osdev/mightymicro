@@ -30,7 +30,7 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 5: // map_module ( index , address , size )
 			return check_addr(b, c) && module_map(a, b, c);
 		case 6: // create_cap ( cap , caps , type )
-			return check_addr(b, sizeof(cap_id[2])) && cap_create_us(cap, b, c);
+			return check_addr(b, sizeof(cap_id[2])) && c == ipc_cap_t && cap_create_us(cap, b, ipc_cap_t, 0);
 		case 7: // give_cap ( cap , donation )
 			return cap_move((cap_id){ b }, cap).id;
 		case 8: // cap_destroy ( cap )
@@ -43,10 +43,11 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 11: // ipc_send ( cap , message , size , transfer , transfer_max )
 			if(!check_addr(b, c) || !check_caps(d, e)) return 0;
 			return ipc_send(&cap, b, c, (cap_id *)d, e);
-		// (12 is ipmm_create ( cap , size ), and isn't there yet)
+		case 12: // ipmm_create ( cap , caps , size )
+			return check_addr(b, sizeof(cap_id[2])) && cap_create_us(cap, b, ipmm_cap_t, c);
 		case 13: // ipmm_details ( cap , addr , size , endian )
 			return check_addr(b, sizeof(pointer)) && check_addr(c, sizeof(size_t)) &&
-				check_addr(d, sizeof(pointer)) && ipmm_details(cap, b, c, d);
+				check_addr(d, sizeof(bool)) && ipmm_details(cap, b, c, d);
 		case 14: // ipmm_update ( cap )
 			return ipmm_update(cap);
 		case 15: // ipmm_destroy ( cap )

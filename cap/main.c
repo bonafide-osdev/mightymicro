@@ -143,6 +143,9 @@ static bool put_cap(process_t *p, cap_id cap){
 			t->dropped = im;
 		}
 	}
+	if(c->kernel.type == ipmm_cap_t && c->info.imo != NULL){
+		ipmm_object_close(c->info.imo, p, cap);
+	}
 	if(c->id.split.version >= 0xFFE){
 		// its versions are used up: someone could still have an old id
 		c->kernel.type = dead_cap_t;
@@ -194,7 +197,7 @@ static process_t *get_other_process(process_t *p, cap_id cap){
 	}
 }
 
-bool cap_create_us(cap_id cap, pointer caps, enum cap_type type){
+bool cap_create_us(cap_id cap, pointer caps, enum cap_type type, size_t size){
 	// tests we need
 	//	check that caps is actualy in user space, and that it wont do anything funky
 	if(type != ipc_cap_t && type != ipmm_cap_t){
@@ -224,7 +227,7 @@ bool cap_create_us(cap_id cap, pointer caps, enum cap_type type){
 		if(type == ipc_cap_t){
 			object = ipc_object_create(ids, proc);
 		}else{
-			object = ipmm_object_create(ids, proc);
+			object = ipmm_object_create(ids, proc, size);
 		}
 	}
 	// (not until now, as making a cap can move the table)

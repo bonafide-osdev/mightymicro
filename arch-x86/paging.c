@@ -253,6 +253,48 @@ static bool page_in(pointer addr, u32 error){
 	return true;
 }
 
+pointer paging_new_table(void){
+	pointer table = mm_phys_alloc();
+	if(table != 0){
+		lock_grab(&paging_lock);
+		fill_page(table, NULL);
+		lock_release(&paging_lock);
+	}
+	return table;
+}
+
+void paging_free_table(pointer table){
+	mm_phys_free(table);
+}
+
+void paging_set_table(struct process_s *p, pointer virt, pointer table, bool empty){
+	assert(virt % SHARE_SIZE == 0);
+	u32 dir = virt / SHARE_SIZE;
+	lock_grab(&paging_lock);
+	set_address_space(p);
+	pointer old = *page_table_address(dir);
+	if((old & PRESENT) && empty){
+		for(u32 i = 0; i < 1024; i++){
+			if(*page_address(dir, i) & PRESENT){
+				paging_unmap(virt + i * PAGE_SIZE);
+			}
+		}
+	}
+	if(table != 0){
+		mm_phys_reference(table);
+		*page_table_address(dir) = table | USER_MODE | WRITABLE | PRESENT;
+	}else{
+		*page_table_address(dir) = 0;
+	}
+	write_cr3(read_cr3()); // (the old table's mapped too)
+	flush_others(FLUSH_ALL);
+	set_address_space(running_proc());
+	lock_release(&paging_lock);
+	if(old & PRESENT){
+		mm_phys_free(old & PAGE_MASK);
+	}
+}
+
 // Memory is only given a page when it's first used
 void pagefault_handler(arch_stack_t *stack){
 	pointer cr2 = read_cr2();

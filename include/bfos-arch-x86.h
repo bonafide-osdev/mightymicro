@@ -4,6 +4,7 @@
 // this code is covered by the BGL (BFOS Global License)
 
 #define PAGE_SIZE 4096
+#define SHARE_SIZE 0x400000 // what one page table maps, which is what processes can share
 #define PAGE_MASK 0xFFFFF000
 #define PRESENT 1
 #define WRITABLE 2
@@ -150,6 +151,14 @@ __C bool paging_copy_range(pointer vto, pointer vfrom, size_t size);
 
 // Make a new address space, for a process: 0 if there's no memory
 __C pointer paging_create_dir(void);
+// A page table that processes can share, with nothing in it (0: there's no room).
+// Free it when no process uses it
+__C pointer paging_new_table(void);
+__C void paging_free_table(pointer table);
+// Have a process use table for the SHARE_SIZE bytes at virt, in place of what it
+// has (0: don't use one). empty: first unmap what's in the one it has
+struct process_s;
+__C void paging_set_table(struct process_s *p, pointer virt, pointer table, bool empty);
 
 struct process_s;
 struct thread_s;

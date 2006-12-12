@@ -18,7 +18,7 @@ static void thread(thread_t * t){
 	cap_id other;
 	other.split.index = 0;
 	other.split.version = 1;
-	if(!cap_create_us(other, (pointer)my_caps, ipc_cap_t)){
+	if(!cap_create_us(other, (pointer)my_caps, ipc_cap_t, 0)){
 		debug_printf("cap_create_us FAILED\n");
 	}
 	debug_printf("In thread %p, caps are 0x%x and 0x%x\n", (void *)t, my_caps[0].id, my_caps[1].id);
@@ -29,7 +29,7 @@ static void thread(thread_t * t){
 	}
 	// And one with a cap, for the other process to answer with
 	cap_id gift[2];
-	if(!cap_create_us(other, (pointer)gift, ipc_cap_t) || !ipc_reply(my_caps[0], (pointer)"cap", 4, &gift[0], 1)){
+	if(!cap_create_us(other, (pointer)gift, ipc_cap_t, 0) || !ipc_reply(my_caps[0], (pointer)"cap", 4, &gift[0], 1)){
 		debug_printf("sending a cap FAILED\n");
 	}
 	// Whatever any of the other process's threads sent

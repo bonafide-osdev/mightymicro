@@ -24,6 +24,7 @@ process_t *process_create(void){
 		return NULL;
 	}
 	memset((void *)p->vmc_page, 0, map_size);
+	memset(p->shared, 0, sizeof(p->shared));
 	lock_init(&p->vmc_lock);
 	p->ipc_queue.heap = NULL;
 	p->ipc_wakes = 0;

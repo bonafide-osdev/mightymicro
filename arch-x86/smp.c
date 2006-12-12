@@ -137,7 +137,11 @@ void flush_others(pointer virt){
 bool flush_handler(void){
 	if(!atomic_read(&flush_wanted[my_cpu_id])) return false;
 	atomic_write(&flush_wanted[my_cpu_id], 0);
-	resetpg(flush_page);
+	if(flush_page == FLUSH_ALL){
+		write_cr3(read_cr3());
+	}else{
+		resetpg(flush_page);
+	}
 	atomic_dec(&flush_left);
 	return true;
 }
