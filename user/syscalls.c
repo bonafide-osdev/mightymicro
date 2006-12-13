@@ -79,6 +79,10 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		// (26 and 27 are grab_ioports and release_ioports ( start , size ))
 		case 28: // wait_irq ( irq )
 			return wait_irq(a);
+		case 29: // get_time ( time )
+			if(!check_addr(a, sizeof(time_t))) return false;
+			*(time_t *)a = get_time();
+			return true;
 		default:
 			debug_printf("DIDNT understand system call %u\n", id);
 			return false;
