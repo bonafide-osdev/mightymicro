@@ -5,7 +5,13 @@
 
 #include "bfos-all.h"
 
+process_t *kernel_process;
+
 bool task_init(void){
 	system.process = NULL;
-	return queues_init() && arch_task_init();
+	if(!queues_init() || !arch_task_init()){
+		return false;
+	}
+	kernel_process = process_create();
+	return kernel_process != NULL;
 }

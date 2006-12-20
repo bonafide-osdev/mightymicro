@@ -5,8 +5,35 @@
 
 #include "bfos-all.h"
 
-queue_t runnable_queue = {0};
+//
+// Uniprocessor scheduling is easy - we can have a single queue of runnable
+// threads and pick the highest-priority thread out of that. Multiprocessor
+// scheduling is harder.
+//
+// If we have a single runnable queue on an SMP machine, threads will always
+// be moving from one processor to another. This won't do the cache hit rate
+// any good: caches are local to each processor, so if we move a thread from
+// its original processor we'll get a load of cache misses.
+//
+// Instead, we have one runnable queue for each processor. So threads are
+// assigned to a processor: to begin with, the one that made them. A processor
+// that has no others to run takes one from another processor's queue, which
+// balances the load.
+//
+
 queue_t finished_queue = {0};
+
+// The next thread to run on this processor, or NULL. (The queues are locked)
+static thread_t * pick_runnable(void)
+{
+	thread_t * thread = pick_thread(&my_cpu->runnable_queue);
+	for (size_t i = 1; !thread && i < system.cpu_c; i++) {
+		thread = pick_thread(&system.cpu[(my_cpu_id + i) % system.cpu_c]->runnable_queue);
+		if (thread)
+			thread->affinity = &my_cpu->runnable_queue; // (it's ours now)
+	}
+	return thread;
+}
 
 // Run another thread. (The queues are locked)
 static void leave_to(thread_t * next)
@@ -22,8 +49,8 @@ static void leave_to(thread_t * next)
 static void yield_locked(void)
 {
 	thread_t * me = running_thread();
-	thread_t * next = pick_thread(&runnable_queue);
-	if (!next && me->exit_queue != &runnable_queue) {
+	thread_t * next = pick_runnable();
+	if (!next && me->exit_queue != me->affinity) {
 		// Out of threads to run.
 		next = my_cpu->idle;
 		if (!next) arch_no_threads();
@@ -51,7 +78,7 @@ void yield_to(thread_t * thread)
 void finish_context_switch(void)
 {
 	thread_t * me = running_thread();
-	me->exit_queue = &runnable_queue;
+	me->exit_queue = me->affinity;
 	me->entry.priority = make_priority(me->process->priority);
 	set_address_space(me->process);
 	unlock_queues();
@@ -77,4 +104,14 @@ void wait_on_locked(queue_t * queue)
 {
 	wait_on_yield(queue);
 	yield_locked();
+}
+
+void reschedule_thread(thread_t * thread)
+{
+	add_thread(thread, thread->affinity);
+}
+
+void reschedule_thread_with_priority(thread_t * thread, u32 priority)
+{
+	add_thread_with_priority(thread, thread->affinity, priority);
 }

@@ -29,7 +29,7 @@ cap_id thread_create(pointer start, pointer stack){
 		return (cap_id){ 0 };
 	}
 	cap_fill(cap, t);
-	add_thread(t, &runnable_queue);
+	reschedule_thread(t);
 	return cap;
 }
 
@@ -77,7 +77,7 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack){
 	if(t == NULL){
 		return false;
 	}
-	add_thread(t, &runnable_queue);
+	reschedule_thread(t);
 	return true;
 }
 

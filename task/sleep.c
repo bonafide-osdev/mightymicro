@@ -23,7 +23,7 @@ void sched_tick(void){ // one tick goes by
 	thread_t * thread;
 	while ((thread = pick_thread(&sleep_queue)) &&
 		thread->entry.priority.scalar <= (u64)get_time())
-			add_thread(thread, &runnable_queue);
+			reschedule_thread(thread);
 			
 	if (thread)
 		// This one shouldn't be woken up yet. (It keeps its priority, which is its time)

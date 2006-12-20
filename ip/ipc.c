@@ -29,7 +29,7 @@ void ipc_wake(process_t *p){
 	lock_queues();
 	p->ipc_wakes++;
 	while((t = pick_thread(&p->ipc_queue)) != NULL){
-		add_thread(t, &runnable_queue);
+		reschedule_thread(t);
 	}
 	unlock_queues();
 }

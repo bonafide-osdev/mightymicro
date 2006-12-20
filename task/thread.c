@@ -14,7 +14,8 @@ static thread_t *thread_create_common(process_t *p, pointer start, pointer stack
 	t->paused = false;
 	t->process = p;
 	t->times_scheduled = 0; // not yet run
-	t->exit_queue = &runnable_queue;
+	t->affinity = &my_cpu->runnable_queue;
+	t->exit_queue = t->affinity;
 	t->entry.left = NULL;
 	t->entry.right = NULL;
 	t->entry.parent = NULL;

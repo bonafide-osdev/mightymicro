@@ -80,7 +80,7 @@ static void load(thread_t *t){
 		return;
 	}
 	debug_printf("Entering user-space\n");
-	add_thread(program, &runnable_queue);
+	reschedule_thread(program);
 }
 
 bool start_loader(void){
@@ -94,6 +94,6 @@ bool start_loader(void){
 	pointer stack = mm_valloc(STACK_SIZE);
 	thread_t *t = (stack == 0) ? NULL : kernel_thread_create(p, load, stack, STACK_SIZE);
 	if(t == NULL) return false;
-	add_thread(t, &runnable_queue);
+	reschedule_thread(t);
 	return true;
 }

@@ -117,7 +117,7 @@ int main(void){
 			debug_printf("couldn't make thread %i\n", i);
 			return 1;
 		}
-		add_thread(t, &runnable_queue);
+		reschedule_thread(t);
 	}
 	if(!start_loader()){
 		debug_printf("couldn't start the loader\n");
@@ -128,6 +128,6 @@ int main(void){
 		return 1;
 	}
 	lock_queues(); // (the thread unlocks them)
-	switch_to_thread(pick_thread(&runnable_queue));
+	switch_to_thread(pick_thread(&my_cpu->runnable_queue));
 	return 1; // (it doesn't come back here)
 }

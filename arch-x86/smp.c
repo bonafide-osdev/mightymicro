@@ -87,13 +87,11 @@ static void idle(thread_t *t){
 }
 
 bool arch_start_cpus(void){
-	process_t *p = process_create();
-	if(p == NULL) return false;
-	p->priority = finished_never;
 	for(size_t i = 0; i < system.cpu_c; i++){
 		pointer stack = mm_valloc(STACK_SIZE);
-		thread_t *t = (stack == 0) ? NULL : kernel_thread_create(p, idle, stack, STACK_SIZE);
+		thread_t *t = (stack == 0) ? NULL : kernel_thread_create(kernel_process, idle, stack, STACK_SIZE);
 		if(t == NULL) return false;
+		t->affinity = &system.cpu[i]->runnable_queue; // (though it's never in it)
 		system.cpu[i]->idle = t;
 	}
 	atomic_write(&can_run, 1);

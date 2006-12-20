@@ -11,6 +11,7 @@ typedef struct cpu_s {
 	thread_t *idle; // what it runs when there's nothing else (NULL: it stops)
 	u32 id; // cpu's id
 	u32 apic_id; // this processors id
+	queue_t runnable_queue; // the threads that are ready to run on it
 } cpu_t;
 
 typedef struct mod_s {

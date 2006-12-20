@@ -42,6 +42,7 @@ bool arch_system_init(void){
 	system.cpu[0]->idle = NULL;
 	system.cpu[0]->id = 0;
 	system.cpu[0]->apic_id = 0;
+	system.cpu[0]->runnable_queue.heap = NULL;
 	// io controls
 	// time
 	return true;

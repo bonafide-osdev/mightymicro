@@ -41,6 +41,10 @@ typedef struct thread_s {
 
 	// The queue this thread should go in when it yields.
 	queue_t * exit_queue;
+
+	// The default value of exit_queue for this thread: the runnable_queue of the
+	// processor that it runs on.
+	queue_t * affinity;
 		
 	// Thread information
 	bool empty;
@@ -107,37 +111,13 @@ __C void primitive_add_thread(thread_t * thread, queue_t * to);
 
 __C void sched_tick(void);
 
-// Switch to another thread, and add the current thread
-// to a queue (by default, the runnable_queue -
-// wait_on_yield will change that). It returns when the thread
-// is scheduled again.
-__C void yield(void);
-
-// Like yield, but switch to a specific thread.
-// The thread mustn't be on a queue already.
-__C void yield_to(thread_t * thread);
-
-// Change the queue that the current thread will be put on
-// when it yields.
-__C void wait_on_yield(queue_t * queue);
-
-// Change the thread's priority on its exit_queue temporarily.
-__C void set_priority_on_yield(union queue_priority priority);
-
-// wait_on(queue) is equivalent to wait_on_yield(queue); yield().
-__C void wait_on(queue_t * queue);
-
-// The same, when the queues are locked already (once), which they aren't
-// afterwards. Whatever was true when they were locked still is when the
-// thread's on the queue, so nothing can try to wake it before that.
-__C void wait_on_locked(queue_t * queue);
-
 // Do the stuff that a thread should do as soon as it gets control
 // (unlocking the queues, for example). Meant for use in yield(),
 // mainly.
 __C void finish_context_switch(void);
 
-extern queue_t runnable_queue;
+// The kernel's own threads run under this process.
+extern process_t * kernel_process;
 
 __C process_t *process_create(void);
 
@@ -163,3 +143,5 @@ __C void unlock_queues(void);
 
 // A queue of threads that are ready to be deleted.
 extern queue_t finished_queue;
+
+#include "task/scheduler.h"

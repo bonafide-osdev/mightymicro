@@ -108,7 +108,7 @@ static void irq_handler(u8 irq){
 			int_off(irq);
 		}
 		for(; t != NULL; t = pick_thread(&irq_queue[irq])){
-			add_thread_with_priority(t, &runnable_queue, finished_yesterday);
+			reschedule_thread_with_priority(t, finished_yesterday);
 		}
 		unlock_queues();
 		if(missed) debug_printf("Got IRQ %i\n", irq);
