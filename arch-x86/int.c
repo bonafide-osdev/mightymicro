@@ -205,5 +205,6 @@ void interrupt_handler(arch_stack_t *stack) {
 	debug_printf("DIDNT UNDERSTAND 0x%x\n", stack->interrupt);
 	do_debug_printf(stack);
 	lock_release(&print_lock);
+	print_scheduling(); // (its locks come before print_lock)
 	halt();
 }

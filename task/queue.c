@@ -219,3 +219,28 @@ void unqueue_thread(thread_t * thread)
 	
 	unlock_queues();
 }
+
+// Check that a queue is valid. (test.cc has more)
+static void check_queue_invariant(queue_entry_t * entry, queue_entry_t * parent,
+	queue_t * parent_queue)
+{
+	if (!entry) return;
+
+	// The parent comes first.
+	if (parent)
+		assert(entry->priority.scalar >= parent->priority.scalar);
+
+	check_queue_invariant(entry->left, entry, NULL);
+	check_queue_invariant(entry->right, entry, NULL);
+
+	assert(null_path_length(entry->left) >= null_path_length(entry->right));
+	assert(null_path_length(entry->right) + 1 == null_path_length(entry));
+
+	assert(entry->parent == parent);
+	assert(entry->queue == parent_queue);
+}
+
+void check_queue(queue_t * queue)
+{
+	check_queue_invariant(queue->heap, NULL, queue);
+}

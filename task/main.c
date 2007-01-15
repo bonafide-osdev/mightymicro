@@ -12,6 +12,6 @@ bool task_init(void){
 	if(!queues_init() || !arch_task_init()){
 		return false;
 	}
-	kernel_process = process_create();
+	kernel_process = process_create("the kernel");
 	return kernel_process != NULL;
 }

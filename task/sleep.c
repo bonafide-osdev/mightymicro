@@ -5,7 +5,7 @@
 
 #include "bfos-all.h"
 
-static queue_t sleep_queue = {0};
+queue_t sleep_queue = {0};
 
 void sleep_until(time_t time)
 {

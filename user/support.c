@@ -41,7 +41,7 @@ cap_id us_process_create(bool force_local, pointer machine_type, size_t mt_size)
 	if(cap.id == 0){
 		return cap;
 	}
-	process_t *p = process_create();
+	process_t *p = process_create("a program");
 	if(p == NULL){
 		cap_destroy(cap);
 		return (cap_id){ 0 };

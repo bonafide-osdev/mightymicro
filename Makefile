@@ -9,7 +9,7 @@ C_CODE = main.c system.c \
 	cap/main.c \
 	ip/ipc.c ip/ipmm.c ip/main.c \
 	mm/main.c mm/user.c mm/virt.c \
-	task/main.c task/process.c task/queue.c task/scheduler.c task/sleep.c \
+	task/main.c task/print.c task/process.c task/queue.c task/scheduler.c task/sleep.c \
 	task/thread.c task/loader.c
 
 INSTALL_LIBS =

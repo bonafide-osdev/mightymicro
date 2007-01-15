@@ -1,0 +1,63 @@
+//              ---- print.c ----
+// this source code (making up part of the MM kernel)
+// is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// this code is covered by the BGL (BFOS Global License)
+
+// What the threads are doing, for debugging
+
+#include "bfos-all.h"
+
+void print_process(process_t *process){
+	if(process == NULL){
+		printf("NULL process\n");
+	}else if(process->description[0] != '\0'){
+		printf("%s\n", process->description);
+	}else{
+		printf("process at 0x%p\n", (void *)process);
+	}
+}
+
+void print_thread(thread_t *thread){
+	if(thread == NULL){
+		printf("NULL thread\n");
+		return;
+	}
+	printf("thread at 0x%p, PC = 0x%x, SP = 0x%x, part of ", (void *)thread, arch_thread_pc(thread), arch_thread_sp(thread));
+	print_process(thread->process);
+}
+
+static void print_queue_entry(queue_entry_t * entry)
+{
+	if (!entry) return;
+	printf("Priority %u:%u: ", entry->priority.fields.priority, entry->priority.fields.id);
+	print_thread((thread_t *)entry);
+	print_queue_entry(entry->left);
+	print_queue_entry(entry->right);
+}
+
+void print_queue(queue_t * queue)
+{
+	lock_queues();
+	check_queue(queue);
+	if (queue->heap)
+		print_queue_entry(queue->heap);
+	else
+		printf("(empty)\n");
+	unlock_queues();
+}
+
+void print_scheduling(void)
+{
+	lock_queues();
+	lock_grab(&print_lock);
+	for (size_t i = 0; i < system.cpu_c; i++) {
+		printf("CPU%u is running ", i);
+		print_thread(system.cpu[i]->running);
+		printf("These threads are waiting to run on it:\n");
+		print_queue(&system.cpu[i]->runnable_queue);
+	}
+	printf("These threads are sleeping:\n");
+	print_queue(&sleep_queue);
+	lock_release(&print_lock);
+	unlock_queues();
+}

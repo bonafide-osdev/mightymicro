@@ -74,6 +74,10 @@ typedef struct process_s {
 	queue_t ipc_queue;
 	volatile u32 ipc_wakes;
 
+	// What it is, for debugging.
+	#define PROCESS_DESCRIPTION_LENGTH 63
+	char description[PROCESS_DESCRIPTION_LENGTH + 1];
+
 	// This process's place in the list of processes.
 	struct process_s * next, * prev;
 } process_t;
@@ -119,7 +123,9 @@ __C void finish_context_switch(void);
 // The kernel's own threads run under this process.
 extern process_t * kernel_process;
 
-__C process_t *process_create(void);
+// The description is for debugging (it can be NULL).
+__C process_t *process_create(const char *description);
+__C void set_description(process_t *p, const char *description);
 
 // stack is the thread's when it's in the kernel. user_stack is what a program's esp
 // starts as (it can be 0, and it gets one itself)
@@ -143,5 +149,23 @@ __C void unlock_queues(void);
 
 // A queue of threads that are ready to be deleted.
 extern queue_t finished_queue;
+
+// The threads that are asleep. Their priorities are when they wake up.
+extern queue_t sleep_queue;
+
+// Stop if a queue isn't valid. (With the queues locked.)
+__C void check_queue(queue_t * queue);
+
+// Print what's in a queue (and check it).
+__C void print_queue(queue_t * queue);
+
+// Print a thread, and what it's part of.
+__C void print_thread(thread_t * thread);
+__C void print_process(process_t * process);
+
+// Where a thread is, for debugging: a program's is where it left the program.
+// (An address in the program, or in the kernel if it's the kernel's.)
+__C pointer arch_thread_pc(thread_t * thread);
+__C pointer arch_thread_sp(thread_t * thread);
 
 #include "task/scheduler.h"

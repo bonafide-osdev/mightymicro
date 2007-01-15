@@ -37,3 +37,6 @@ __C void reschedule_thread(thread_t * thread);
 
 // The same, but with another priority until it has run.
 __C void reschedule_thread_with_priority(thread_t * thread, u32 priority);
+
+// Print what's running, and what's waiting to run or sleeping.
+__C void print_scheduling(void);

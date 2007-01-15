@@ -49,6 +49,7 @@ bool arch_kernel_thread_create(struct thread_s * thread, pointer start,
 	stack_top[-1] = (u32)thread;
 	stack_top[-2] = start;
 	thread->arch.fpuser = false;
+	thread->arch.program = false;
 	thread->arch.saved_eip = (u32)kernel_thread_entry;
 	thread->arch.saved_esp = (u32)(stack_top - 2);
 	thread->arch.ring0_esp = (u32)stack_top;
@@ -66,10 +67,28 @@ bool arch_user_thread_create(struct thread_s * thread, pointer start,
 	stack_top[-4] = 0x1B; // cs
 	stack_top[-5] = start;
 	thread->arch.fpuser = false;
+	thread->arch.program = true;
 	thread->arch.saved_eip = (u32)user_thread_entry;
 	thread->arch.saved_esp = (u32)(stack_top - 5);
 	thread->arch.ring0_esp = (u32)stack_top;
 	return true;
+}
+
+// (what the processor pushed at the top of the kernel's stack when it left the program:
+// eip, cs, eflags, esp and ss)
+static const u32 *program_state(thread_t *thread){
+	const u32 *state = (const u32 *)thread->arch.ring0_esp - 5;
+	return thread->arch.program ? state : NULL;
+}
+
+pointer arch_thread_pc(thread_t *thread){
+	const u32 *state = program_state(thread);
+	return state ? state[0] : thread->arch.saved_eip;
+}
+
+pointer arch_thread_sp(thread_t *thread){
+	const u32 *state = program_state(thread);
+	return state ? state[3] : thread->arch.saved_esp;
 }
 
 // (before arch_start_cpus)

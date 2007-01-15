@@ -307,6 +307,7 @@ void pagefault_handler(arch_stack_t *stack){
 		debug_printf("PF @ 0x%x { 0x%x in %p }\n", cr2, stack->eip, (void *)(my_cpu ? running_thread() : NULL));
 		do_debug_printf(stack);
 		lock_release(&print_lock);
+		print_scheduling(); // (its locks come before print_lock)
 		halt();
 	}
 	if(cr2 < KERNEL_START && running_thread() != NULL){

@@ -48,6 +48,7 @@ bool arch_system_init(void){
 	return true;
 }
 
+lock_t print_lock = { MAX_ATOMIC_T, 0 };
 __thread cpu_t *my_cpu;
 __thread unsigned int my_cpu_id = 0;
 
@@ -105,6 +106,14 @@ bool arch_user_thread_create(thread_t *thread, pointer start, pointer stack, siz
 
 void set_address_space(process_t *process){
 	(void)process;
+}
+
+pointer arch_thread_pc(thread_t *thread){
+	return thread->arch.context.uc_mcontext.gregs[REG_EIP];
+}
+
+pointer arch_thread_sp(thread_t *thread){
+	return thread->arch.context.uc_mcontext.gregs[REG_ESP];
 }
 
 // Returns when something switches back to the thread that called it. (The queues

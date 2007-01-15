@@ -5,7 +5,15 @@
 
 #include "bfos-all.h"
 
-process_t *process_create(void){
+void set_description(process_t *p, const char *description){
+	size_t i = 0;
+	for(; description != NULL && description[i] != '\0' && i < PROCESS_DESCRIPTION_LENGTH; i++){
+		p->description[i] = description[i];
+	}
+	memset(&p->description[i], 0, sizeof(p->description) - i);
+}
+
+process_t *process_create(const char *description){
 	process_t *p = (process_t *)mm_malloc(sizeof(process_t));
 	if(p == NULL) return NULL;
 	p->priority = finished_soon; // my priority
@@ -28,6 +36,7 @@ process_t *process_create(void){
 	lock_init(&p->vmc_lock);
 	p->ipc_queue.heap = NULL;
 	p->ipc_wakes = 0;
+	set_description(p, description);
 
 	lock_grab(&system.process_l);
 	p->prev = NULL;

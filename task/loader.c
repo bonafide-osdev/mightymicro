@@ -88,7 +88,7 @@ bool start_loader(void){
 		debug_printf("Not loading anything\n");
 		return true;
 	}
-	process_t *p = process_create();
+	process_t *p = process_create("loader");
 	if(p == NULL) return false;
 	p->priority = finished_later; // (once main's threads are done)
 	pointer stack = mm_valloc(STACK_SIZE);
