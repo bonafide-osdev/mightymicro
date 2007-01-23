@@ -295,6 +295,22 @@ void paging_set_table(struct process_s *p, pointer virt, pointer table, bool emp
 	}
 }
 
+size_t paging_user_size(struct process_s *p){
+	size_t pages = 0;
+	lock_grab(&paging_lock);
+	pointer was = read_cr3();
+	write_cr3(p->page_directory);
+	for(u32 dir = 0; dir < KERNEL_TABLES; dir++){
+		if(!(*page_table_address(dir) & PRESENT)) continue;
+		for(u32 i = 0; i < 1024; i++){
+			pages += (*page_address(dir, i) & PRESENT) != 0;
+		}
+	}
+	write_cr3(was);
+	lock_release(&paging_lock);
+	return pages * PAGE_SIZE;
+}
+
 // Memory is only given a page when it's first used
 void pagefault_handler(arch_stack_t *stack){
 	pointer cr2 = read_cr2();
@@ -308,6 +324,7 @@ void pagefault_handler(arch_stack_t *stack){
 		do_debug_printf(stack);
 		lock_release(&print_lock);
 		print_scheduling(); // (its locks come before print_lock)
+		print_processes();
 		halt();
 	}
 	if(cr2 < KERNEL_START && running_thread() != NULL){

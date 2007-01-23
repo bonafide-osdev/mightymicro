@@ -39,3 +39,8 @@ void paging_set_table(struct process_s *p, pointer virt, pointer table, bool emp
 	(void)table;
 	(void)empty;
 }
+
+size_t paging_user_size(struct process_s *p){
+	(void)p;
+	return 0;
+}

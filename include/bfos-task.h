@@ -163,6 +163,9 @@ __C void print_queue(queue_t * queue);
 __C void print_thread(thread_t * thread);
 __C void print_process(process_t * process);
 
+// Print all of the processes, and how much memory they have.
+__C void print_processes(void);
+
 // Where a thread is, for debugging: a program's is where it left the program.
 // (An address in the program, or in the kernel if it's the kernel's.)
 __C pointer arch_thread_pc(thread_t * thread);

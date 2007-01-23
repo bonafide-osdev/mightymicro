@@ -140,3 +140,13 @@ void vus_free_shared(process_t *p, pointer address){
 	set_pages(p, (address - system.u_virt_start) / PAGE_SIZE, SHARE_PAGES, false);
 	lock_release(&p->vmc_lock);
 }
+
+size_t vus_used(process_t *p){
+	size_t used = 0;
+	lock_grab(&p->vmc_lock);
+	for(size_t page = 0; page < (system.u_virt_stop - system.u_virt_start) / PAGE_SIZE; page++){
+		used += page_used(p, page);
+	}
+	lock_release(&p->vmc_lock);
+	return used * PAGE_SIZE;
+}

@@ -25,6 +25,8 @@ void vus_free(pointer address, size_t size); // (not what's shared)
 // address in both. 0 if there's nowhere that neither uses. Then each stops using it
 pointer vus_alloc_shared(struct process_s *a, struct process_s *b);
 void vus_free_shared(struct process_s *p, pointer address);
+// How much memory a process has allocated (or been given)
+size_t vus_used(struct process_s *p);
 __ENDC
 
 // Are these all user addresses ?

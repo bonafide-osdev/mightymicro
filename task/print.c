@@ -17,6 +17,18 @@ void print_process(process_t *process){
 	}
 }
 
+void print_processes(void){
+	lock_grab(&system.process_l);
+	for(process_t *p = system.process; p != NULL; p = p->next){
+		size_t used = vus_used(p), there = paging_user_size(p);
+		lock_grab(&print_lock);
+		printf("%u KB of memory, %u KB of it used: ", used / 1024, there / 1024);
+		print_process(p);
+		lock_release(&print_lock);
+	}
+	lock_release(&system.process_l);
+}
+
 void print_thread(thread_t *thread){
 	if(thread == NULL){
 		printf("NULL thread\n");

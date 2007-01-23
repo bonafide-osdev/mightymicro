@@ -206,5 +206,6 @@ void interrupt_handler(arch_stack_t *stack) {
 	do_debug_printf(stack);
 	lock_release(&print_lock);
 	print_scheduling(); // (its locks come before print_lock)
+	print_processes();
 	halt();
 }
