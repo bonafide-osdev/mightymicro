@@ -83,6 +83,15 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			if(!check_addr(a, sizeof(time_t))) return false;
 			*(time_t *)a = get_time();
 			return true;
+		case 30: { // set_description ( 16 chars of it )
+			union {
+				pointer regs[4];
+				char str[17];
+			} description = { .regs = { a, b, c, d } };
+			description.str[16] = '\0';
+			set_description(running_proc(), description.str);
+			return true;
+		}
 		default:
 			debug_printf("DIDNT understand system call %u\n", id);
 			return false;
