@@ -36,6 +36,9 @@ process_t *process_create(const char *description){
 	lock_init(&p->vmc_lock);
 	p->ipc_queue.heap = NULL;
 	p->ipc_wakes = 0;
+	p->users = 1;
+	p->refs = 1; // (the users', which the collector releases)
+	p->dead = false;
 	set_description(p, description);
 
 	lock_grab(&system.process_l);
@@ -45,4 +48,50 @@ process_t *process_create(const char *description){
 	system.process = p;
 	lock_release(&system.process_l);
 	return p;
+}
+
+void process_use(process_t *p){
+	atomic_inc(&p->users);
+}
+
+void process_unuse(process_t *p){
+	if(atomic_dec(&p->users) == 0){
+		collector_add_process(p);
+	}
+}
+
+void process_grab(process_t *p){
+	atomic_inc(&p->refs);
+}
+
+void process_release(process_t *p){
+	if(atomic_dec(&p->refs) == 0){
+		collector_add_process(p);
+	}
+}
+
+void process_end(process_t *p){
+	lock_grab(&system.process_l);
+	p->dead = true;
+	lock_release(&system.process_l);
+	cap_delete_all(p); // (whatever was talking to it finds out)
+	paging_free_user(p);
+}
+
+void process_destroy(process_t *p){
+	paging_free_user(p); // (another process can have mapped something since it ended)
+	paging_free_dir(p->page_directory);
+	lock_grab(&system.process_l);
+	if(p->next) p->next->prev = p->prev;
+	if(p->prev){
+		p->prev->next = p->next;
+	}else{
+		system.process = p->next;
+	}
+	lock_release(&system.process_l);
+	debug_printf("Destroyed process '%s'\n", p->description);
+	mm_free((pointer)p->caps->table);
+	mm_free((pointer)p->caps);
+	mm_free(p->vmc_page);
+	mm_free((pointer)p);
 }

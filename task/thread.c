@@ -13,6 +13,7 @@ static thread_t *thread_create_common(process_t *p, pointer start, pointer stack
 	t->empty = false;
 	t->paused = false;
 	t->process = p;
+	t->stack = stack;
 	t->times_scheduled = 0; // not yet run
 	t->affinity = &my_cpu->runnable_queue;
 	t->exit_queue = t->affinity;
@@ -29,6 +30,12 @@ static thread_t *thread_create_common(process_t *p, pointer start, pointer stack
 	}
 
 	lock_grab(&system.process_l);
+	if(p->dead){
+		lock_release(&system.process_l);
+		mm_free((pointer)t);
+		return NULL;
+	}
+	process_use(p);
 	t->next = p->thread;
 	t->prev = NULL;
 	if(t->next) t->next->prev = t;
@@ -45,33 +52,50 @@ thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t 
 	return thread_create_common(p, start, stack, size, arch_user_thread_create, user_stack);
 }
 
-// Which of our threads is that cap for ? (NULL if it isn't one)
-static thread_t *find_thread(cap_id cap){
-	thread_t *t = NULL;
-	lock_grab(&running_proc()->caps->l);
-	cap_t *c = cap_find(running_proc(), cap);
-	if(c == NULL || c->kernel.type != thread_cap_t){
-		debug_printf("CAP IS WRONG TYPE or VERSION\n");
+void thread_destroy(thread_t *t){
+	process_t *p = t->process;
+	cap_delete_thread(p, t);
+	lock_grab(&system.process_l);
+	if(t->next) t->next->prev = t->prev;
+	if(t->prev){
+		t->prev->next = t->next;
 	}else{
-		t = c->info.thread;
+		p->thread = t->next;
 	}
-	lock_release(&running_proc()->caps->l);
-	return t;
+	p->dead = (p->thread == NULL);
+	lock_release(&system.process_l);
+	mm_free(t->stack);
+	mm_free((pointer)t);
+	if(p->dead){
+		process_end(p);
+	}
+	process_unuse(p);
+}
+
+// Set whether one of our threads is paused. false if the cap isn't for one
+static bool set_paused(cap_id cap, bool paused){
+	process_t *p = running_proc();
+	lock_grab(&p->caps->l);
+	cap_t *c = cap_find(p, cap);
+	bool ok = (c != NULL && c->kernel.type == thread_cap_t && c->info.thread != NULL);
+	if(ok){
+		c->info.thread->paused = paused;
+	}else{
+		debug_printf("CAP IS WRONG TYPE or VERSION\n");
+	}
+	lock_release(&p->caps->l);
+	return ok;
 }
 
 bool thread_pause(cap_id cap){
-	thread_t *t = find_thread(cap);
-	if(t == NULL) return false; // this isnt a valid cap for this op
-	t->paused = true;
+	if(!set_paused(cap, true)) return false; // this isnt a valid cap for this op
 	// also need to unschedule it
 	debug_printf("NOT FINISHED, THREAD (0x%x) NOT ACTUALLY PAUSED\n", cap.id);
 	return false;
 }
 
 bool thread_resume(cap_id cap){
-	thread_t *t = find_thread(cap);
-	if(t == NULL) return false; // this isnt a valid cap for this op
-	t->paused = false;
+	if(!set_paused(cap, false)) return false; // this isnt a valid cap for this op
 	// also need to re-schedule it
 	debug_printf("NOT FINISHED, THREAD (0x%x) NOT ACTUALLY RESUMED\n", cap.id);
 	return false;

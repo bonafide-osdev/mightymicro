@@ -78,7 +78,7 @@ bool cap_destroy(cap_id cap);
 // (nothing can use it until then). 0: there's no memory
 cap_id cap_create_empty(enum cap_type type);
 void cap_fill(cap_id cap, void *object);
-// The process that one of our caps is for (NULL if it isn't one)
+// The process that one of our caps is for (NULL if it isn't one). process_unuse it
 struct process_s *cap_find_process(cap_id cap);
 
 bool cap_init(void);
@@ -89,4 +89,7 @@ cap_t *cap_create_p(struct process_s *p, enum cap_type type);
 // first: making a cap can move it)
 cap_t *cap_find(struct process_s *p, cap_id cap);
 bool cap_delete(struct process_s *p, cap_id cap);
+// When a process ends (and is dead), or one of its threads does
+void cap_delete_all(struct process_s *p);
+void cap_delete_thread(struct process_s *p, struct thread_s *t);
 __ENDC

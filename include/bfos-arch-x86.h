@@ -164,6 +164,10 @@ __C void paging_set_table(struct process_s *p, pointer virt, pointer table, bool
 // How much of a process's memory has pages (what it shares counts too)
 __C size_t paging_user_size(struct process_s *p);
 
+// Free all of a process's memory (which nothing uses), and then its page directory
+__C void paging_free_user(struct process_s *p);
+__C void paging_free_dir(pointer page_directory);
+
 struct process_s;
 struct thread_s;
 __C bool arch_kernel_thread_create(struct thread_s * thread, pointer start, pointer stack, size_t size, pointer user_stack);

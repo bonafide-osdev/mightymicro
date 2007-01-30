@@ -295,6 +295,29 @@ void paging_set_table(struct process_s *p, pointer virt, pointer table, bool emp
 	}
 }
 
+void paging_free_user(struct process_s *p){
+	lock_grab(&paging_lock);
+	pointer was = read_cr3();
+	write_cr3(p->page_directory);
+	for(u32 dir = 0; dir < KERNEL_TABLES; dir++){
+		pointer table = *page_table_address(dir);
+		if(!(table & PRESENT)) continue;
+		for(u32 i = 0; i < 1024; i++){
+			pointer page = *page_address(dir, i);
+			if(page & PRESENT) mm_phys_free(page & PAGE_MASK);
+		}
+		*page_table_address(dir) = 0;
+		mm_phys_free(table & PAGE_MASK);
+	}
+	write_cr3(was);
+	flush_others(FLUSH_ALL); // (one could be mapping something in it, once this is unlocked)
+	lock_release(&paging_lock);
+}
+
+void paging_free_dir(pointer page_directory){
+	mm_phys_free(page_directory);
+}
+
 size_t paging_user_size(struct process_s *p){
 	size_t pages = 0;
 	lock_grab(&paging_lock);

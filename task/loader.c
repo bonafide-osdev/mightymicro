@@ -93,7 +93,7 @@ bool start_loader(void){
 	p->priority = finished_later; // (once main's threads are done)
 	pointer stack = mm_valloc(STACK_SIZE);
 	thread_t *t = (stack == 0) ? NULL : kernel_thread_create(p, load, stack, STACK_SIZE);
-	if(t == NULL) return false;
-	reschedule_thread(t);
-	return true;
+	if(t != NULL) reschedule_thread(t);
+	process_unuse(p); // (the thread keeps it)
+	return t != NULL;
 }

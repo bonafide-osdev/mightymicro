@@ -50,6 +50,7 @@ typedef struct thread_s {
 	bool empty;
 	bool paused;
 	struct process_s * process; // what process i belong to
+	pointer stack; // its stack in the kernel
 
 	// The number of times this thread has run
 	int times_scheduled;
@@ -61,6 +62,11 @@ typedef struct thread_s {
 } thread_t;
 
 typedef struct process_s {
+	atomic_t users; // its threads, and the caps for it: it ends when there are none
+	atomic_t refs; // what's looking at this: it's freed when there are none
+	bool dead; // its last thread is gone, so it can't get more threads or caps
+	struct process_s * next_unused; // (for the collector)
+
 	enum proc_priority priority; // my priority
 	pointer page_directory; // where is my page directory ? (physical location)
 	thread_t *thread; // my threads
@@ -124,13 +130,35 @@ __C void finish_context_switch(void);
 extern process_t * kernel_process;
 
 // The description is for debugging (it can be NULL).
+// The caller's using it, until it calls process_unuse.
 __C process_t *process_create(const char *description);
+
+// Something new uses a process (that something is using already), or doesn't any
+// more. The collector ends one that nothing uses.
+__C void process_use(process_t *p);
+__C void process_unuse(process_t *p);
+// Keep a process_t while it's looked at, even if the process ends. The caller has to
+// know that it hasn't yet: something's using it, or one of its caps is still there (and
+// it's locked, or what it's for is).
+__C void process_grab(process_t *p);
+__C void process_release(process_t *p);
 __C void set_description(process_t *p, const char *description);
 
 // stack is the thread's when it's in the kernel. user_stack is what a program's esp
 // starts as (it can be 0, and it gets one itself)
 __C thread_t *kernel_thread_create(process_t *p, void (*start)(thread_t *), pointer stack, size_t size);
 __C thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t size, pointer user_stack);
+
+// Start the thread that destroys finished threads and unused processes. The rest is
+// for it: threads that finish wake it, as do processes with no users or no refs.
+__C bool collector_init(void);
+__C void collector_wake(void); // (with the queues locked)
+__C void collector_add_process(process_t *p);
+// Destroy a thread that isn't running, or in a queue. The last one's process ends:
+// its caps are closed and its memory's freed
+__C void thread_destroy(thread_t *t);
+__C void process_end(process_t *p);
+__C void process_destroy(process_t *p); // (nothing can be using it)
 
 // Start the program that starts the others, if there is one (false: it can't)
 __C bool start_loader(void);

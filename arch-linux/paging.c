@@ -44,3 +44,11 @@ size_t paging_user_size(struct process_s *p){
 	(void)p;
 	return 0;
 }
+
+void paging_free_user(struct process_s *p){
+	(void)p;
+}
+
+void paging_free_dir(pointer page_directory){
+	(void)page_directory;
+}

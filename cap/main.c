@@ -84,7 +84,11 @@ static void unlock_both_caps(process_t *a, process_t *b){
 }
 
 // (with the table locked, as for all of the static functions here)
-static cap_t *take_cap(cap_table_t *t, enum cap_type type){
+static cap_t *take_cap(process_t *p, enum cap_type type){
+	cap_table_t *t = p->caps;
+	if(p->dead){ // (its caps have been closed, or are about to be)
+		return NULL;
+	}
 	if(t->first_free_cap.split.version == 0xFFF){
 		// need to allocate some more caps, a page outta do
 		if(!cap_expand_table(t)){
@@ -94,6 +98,7 @@ static cap_t *take_cap(cap_table_t *t, enum cap_type type){
 	cap_t *c = &t->table[t->first_free_cap.split.index];
 	t->first_free_cap.id = c->info.free.next.id;
 	c->kernel.type = type;
+	c->info.process = NULL;
 	c->id.split.version++;
 	return c;
 }
@@ -103,7 +108,7 @@ cap_t *cap_create_p(process_t *p, enum cap_type type){
 		return NULL;
 	}
 	lock_caps(p);
-	cap_t *c = take_cap(p->caps, type);
+	cap_t *c = take_cap(p, type);
 	unlock_caps(p);
 	return c;
 }
@@ -146,6 +151,9 @@ static bool put_cap(process_t *p, cap_id cap){
 	if(c->kernel.type == ipmm_cap_t && c->info.imo != NULL){
 		ipmm_object_close(c->info.imo, p, cap);
 	}
+	if(c->kernel.type == process_cap_t && c->info.process != NULL){
+		process_unuse(c->info.process);
+	}
 	if(c->id.split.version >= 0xFFE){
 		// its versions are used up: someone could still have an old id
 		c->kernel.type = dead_cap_t;
@@ -176,19 +184,41 @@ bool cap_delete(process_t *p, cap_id cap){
 	return deleted;
 }
 
-// The process that a cap can give things to (its own, or an ipc cap's other end)
+void cap_delete_all(process_t *p){
+	for(u32 i = 0; i < p->caps->size; i++){ // (it doesn't get any more, so it isn't moved)
+		cap_delete(p, p->caps->table[i].id);
+	}
+}
+
+void cap_delete_thread(process_t *p, thread_t *t){
+	lock_caps(p);
+	for(u32 i = 0; i < p->caps->size; i++){
+		cap_t *c = &p->caps->table[i];
+		if(c->kernel.type == thread_cap_t && c->info.thread == t){
+			put_cap(p, c->id);
+		}
+	}
+	unlock_caps(p);
+}
+
+// The process that a cap can give things to (its own, or an ipc cap's other end).
+// process_release it
 static process_t *get_other_process(process_t *p, cap_id cap){
 	cap_t *c = cap_find(p, cap);
 	if(c == NULL){
 		return NULL;
 	}
+	process_t *other = NULL;
 	switch(c->kernel.type){
 		case process_cap_t:
-			return c->info.process;
-		case ipc_cap_t: ;
+			other = c->info.process;
+			if(other != NULL) process_grab(other);
+			return other;
+		case ipc_cap_t:
 			// (NULL if it's gone)
 			lock_grab(&c->info.ico->lock);
-			process_t *other = c->info.ico->proc[!ipc_object_end(c->info.ico, p, cap)];
+			other = c->info.ico->proc[!ipc_object_end(c->info.ico, p, cap)];
+			if(other != NULL) process_grab(other); // (not after this, as it could close its end)
 			lock_release(&c->info.ico->lock);
 			return other;
 		default:
@@ -216,7 +246,7 @@ bool cap_create_us(cap_id cap, pointer caps, enum cap_type type, size_t size){
 	int made;
 	lock_both_caps(proc[0], proc[1]);
 	for(made = 0; made < 2; made++){
-		cap_t *c = take_cap(proc[made]->caps, type);
+		cap_t *c = take_cap(proc[made], type);
 		if(c == NULL){
 			break;
 		}
@@ -241,6 +271,7 @@ bool cap_create_us(cap_id cap, pointer caps, enum cap_type type, size_t size){
 		}
 	}
 	unlock_both_caps(proc[0], proc[1]);
+	process_release(proc[1]);
 	if(object == NULL){
 		return false;
 	}
@@ -263,16 +294,18 @@ cap_id cap_move(cap_id cap_donate, cap_id cap_to){
 	if(don == NULL || (don->kernel.type != process_cap_t && don->kernel.type != ipc_cap_t)){
 		if(don != NULL) debug_printf("cap_move: CANT MOVE TYPE %i yet\n", don->kernel.type);
 		unlock_both_caps(me, to);
+		process_release(to);
 		return new_id;
 	}
 	if(don->kernel.type == ipc_cap_t && ipc_object_has_caps(don->info.ico, ipc_object_end(don->info.ico, me, cap_donate))){
 		// they're ours, so whoever gets it couldn't use them
 		debug_printf("cap_move: receive the caps waiting for it first\n");
 		unlock_both_caps(me, to);
+		process_release(to);
 		return new_id;
 	}
 	cap_t moving = *don; // (a copy, as take_cap can move the table)
-	cap_t *new = take_cap(to->caps, moving.kernel.type);
+	cap_t *new = take_cap(to, moving.kernel.type);
 	bool moved = (new != NULL && moving.kernel.type == ipc_cap_t);
 	if(new != NULL){
 		new_id = new->id;
@@ -285,8 +318,8 @@ cap_id cap_move(cap_id cap_donate, cap_id cap_to){
 			ico->proc[side] = to;
 			ico->cap[side] = new_id;
 			lock_release(&ico->lock);
-			cap_find(me, cap_donate)->info.ico = NULL;
 		}
+		cap_find(me, cap_donate)->info.process = NULL; // (so it isn't closed)
 		put_cap(me, cap_donate);
 	}
 	unlock_both_caps(me, to);
@@ -294,6 +327,7 @@ cap_id cap_move(cap_id cap_donate, cap_id cap_to){
 		ipc_wake(me);
 		ipc_wake(to);
 	}
+	process_release(to);
 	return new_id;
 }
 
@@ -308,7 +342,7 @@ cap_id cap_create_empty(enum cap_type type){
 	process_t *me = running_proc();
 	cap_id id = { 0 };
 	lock_caps(me);
-	cap_t *c = take_cap(me->caps, type);
+	cap_t *c = take_cap(me, type);
 	if(c != NULL){
 		c->info.process = NULL;
 		id = c->id;
@@ -326,6 +360,7 @@ void cap_fill(cap_id cap, void *object){
 			c->info.thread = object;
 		}else{
 			c->info.process = object;
+			process_use(object);
 		}
 	}
 	unlock_caps(me);
@@ -338,6 +373,7 @@ process_t *cap_find_process(cap_id cap){
 	cap_t *c = cap_find(me, cap);
 	if(c != NULL && c->kernel.type == process_cap_t){
 		p = c->info.process;
+		if(p != NULL) process_use(p);
 	}
 	unlock_caps(me);
 	return p;

@@ -41,6 +41,8 @@ static void leave_to(thread_t * next)
 	thread_t * me = running_thread();
 	if (me != my_cpu->idle)
 		primitive_add_thread(me, me->exit_queue);
+	if (me->exit_queue == &finished_queue)
+		collector_wake();
 	switch_to_thread(next);
 	// (we've been picked again. It can be another processor now)
 }

@@ -47,38 +47,47 @@ cap_id us_process_create(bool force_local, pointer machine_type, size_t mt_size)
 		return (cap_id){ 0 };
 	}
 	cap_fill(cap, p);
+	process_unuse(p); // (the cap keeps it)
 	return cap;
 }
 
 // Share pages of this process's with another one. It can't write to them: it
 // gets its own copy of a page if it tries
 bool process_map(cap_id cap, pointer start, pointer lstart, size_t size){
-	process_t *to = cap_find_process(cap);
-	if(to == NULL || start % PAGE_SIZE != 0 || lstart % PAGE_SIZE != 0){
+	if(start % PAGE_SIZE != 0 || lstart % PAGE_SIZE != 0){
 		return false;
 	}
-	vus_falloc_for(to, start, size);
-	for(pointer i = 0; i < size; i += PAGE_SIZE){
-		pointer page = paging_grab(lstart + i, false); // (another thread could free it)
-		if(page == 0){
-			return false;
-		}
-		set_address_space(to);
-		paging_map(start + i, page, USER_MODE | PRESENT);
-		set_address_space(running_proc());
-		mm_phys_free(page);
+	process_t *to = cap_find_process(cap);
+	if(to == NULL){
+		return false;
 	}
-	return true;
+	bool ok = true;
+	vus_falloc_for(to, start, size);
+	for(pointer i = 0; i < size && ok; i += PAGE_SIZE){
+		pointer page = paging_grab(lstart + i, false); // (another thread could free it)
+		ok = (page != 0);
+		if(ok){
+			set_address_space(to);
+			paging_map(start + i, page, USER_MODE | PRESENT);
+			set_address_space(running_proc());
+			mm_phys_free(page);
+		}
+	}
+	process_unuse(to);
+	return ok;
 }
 
 bool process_thread_create(cap_id cap, pointer start, pointer stack){
 	process_t *p = cap_find_process(cap);
-	thread_t *t = (p == NULL) ? NULL : make_thread(p, start, stack);
-	if(t == NULL){
+	if(p == NULL){
 		return false;
 	}
-	reschedule_thread(t);
-	return true;
+	thread_t *t = make_thread(p, start, stack);
+	if(t != NULL){
+		reschedule_thread(t);
+	}
+	process_unuse(p);
+	return t != NULL;
 }
 
 pointer phys_grab_range(pointer start, size_t size){

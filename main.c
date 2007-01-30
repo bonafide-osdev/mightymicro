@@ -56,6 +56,7 @@ static void thread(thread_t * t){
 static bool give_process(process_t * p, process_t * other){
 	cap_t * c = cap_create_p(p, process_cap_t);
 	if(c == NULL) return false;
+	process_use(other);
 	c->info.process = other;
 	return true;
 }
@@ -118,6 +119,12 @@ int main(void){
 			return 1;
 		}
 		reschedule_thread(t);
+	}
+	process_unuse(p1); // (their threads keep them)
+	process_unuse(p2);
+	if(!collector_init()){
+		debug_printf("couldn't start the collector\n");
+		return 1;
 	}
 	if(!start_loader()){
 		debug_printf("couldn't start the loader\n");

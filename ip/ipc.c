@@ -67,11 +67,13 @@ ipc_mesg_t *ipc_object_close(ipc_cap_object_t *ico, int side){
 	ico->waiting[side] = 0;
 	ico->proc[side] = NULL;
 	process_t *other = ico->proc[!side]; // (if it's gone, nothing is waiting for that end either)
+	if(other != NULL) process_grab(other); // (it could close its end as soon as this is unlocked)
 	lock_release(&ico->lock);
 	if(other == NULL){
 		mm_free((pointer)ico);
 	}else{
 		ipc_wake(other);
+		process_release(other);
 	}
 	return waiting;
 }
@@ -161,12 +163,14 @@ bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_
 		*last = im;
 		ico->waiting[!me] += mesg_size(size, transfer_max);
 		other = ico->proc[!me];
+		process_grab(other); // (it could close its end as soon as this is unlocked)
 	}else{
 		mm_free((pointer)im);
 	}
 	lock_release(&ico->lock);
 	if(other != NULL){
 		ipc_wake(other);
+		process_release(other);
 	}
 	return ret;
 }
