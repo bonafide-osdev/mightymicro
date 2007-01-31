@@ -18,4 +18,4 @@ void flush_others(pointer virt);
 bool flush_handler(void);
 
 // What arch_tick has the other processors do: look for something better to run
-#define RESCHEDULE_INT 0x60
+#define RESCHEDULE_INT 0x80

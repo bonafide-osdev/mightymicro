@@ -92,6 +92,11 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			set_description(running_proc(), description.str);
 			return true;
 		}
+		case 31: // set_thread_data ( data )
+			running_thread()->data = a;
+			return true;
+		case 32: // get_thread_data ( )
+			return running_thread()->data;
 		default:
 			debug_printf("DIDNT understand system call %u\n", id);
 			return false;

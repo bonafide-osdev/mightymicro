@@ -51,6 +51,7 @@ typedef struct thread_s {
 	bool paused;
 	struct process_s * process; // what process i belong to
 	pointer stack; // its stack in the kernel
+	pointer data; // whatever the program wants to know about this thread
 
 	// The number of times this thread has run
 	int times_scheduled;

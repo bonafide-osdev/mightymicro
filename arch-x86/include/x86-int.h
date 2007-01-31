@@ -8,7 +8,7 @@ bool arch_int_init_mm(void);
 void interrupt_handler(arch_stack_t *stack); // (interrupts.s calls it)
 
 #define SYSCALL_INT 0x40 // the interrupts from here on are system calls
-#define SYSCALLS 32
+#define SYSCALLS 64
 
 // Say that an interrupt has been dealt with
 void eoi(void);
