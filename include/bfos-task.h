@@ -52,6 +52,7 @@ typedef struct thread_s {
 	struct process_s * process; // what process i belong to
 	pointer stack; // its stack in the kernel
 	pointer data; // whatever the program wants to know about this thread
+	cap_id id; // its process's cap for it (0: it's one of the kernel's)
 
 	// The number of times this thread has run
 	int times_scheduled;
@@ -149,6 +150,8 @@ __C void set_description(process_t *p, const char *description);
 // starts as (it can be 0, and it gets one itself)
 __C thread_t *kernel_thread_create(process_t *p, void (*start)(thread_t *), pointer stack, size_t size);
 __C thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t size, pointer user_stack);
+// Start a thread of a program. Returns its cap, which is p's (0: it can't)
+__C cap_id program_thread_create(process_t *p, pointer start, pointer stack);
 
 // Start the thread that destroys finished threads and unused processes. The rest is
 // for it: threads that finish wake it, as do processes with no users or no refs.

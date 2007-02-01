@@ -15,6 +15,7 @@ static thread_t *thread_create_common(process_t *p, pointer start, pointer stack
 	t->process = p;
 	t->stack = stack;
 	t->data = 0;
+	t->id.id = 0;
 	t->times_scheduled = 0; // not yet run
 	t->affinity = &my_cpu->runnable_queue;
 	t->exit_queue = t->affinity;
@@ -51,6 +52,25 @@ thread_t *kernel_thread_create(process_t *p, void (*start)(thread_t *), pointer 
 
 thread_t *user_thread_create(process_t *p, pointer start, pointer stack, size_t size, pointer user_stack){
 	return thread_create_common(p, start, stack, size, arch_user_thread_create, user_stack);
+}
+
+// (it has a stack for when it's in the kernel)
+cap_id program_thread_create(process_t *p, pointer start, pointer stack){
+	cap_id cap = cap_create_empty(p, thread_cap_t);
+	if(cap.id == 0){
+		return cap;
+	}
+	pointer kernel_stack = mm_valloc(STACK_SIZE);
+	thread_t *t = (kernel_stack == 0) ? NULL : user_thread_create(p, start, kernel_stack, STACK_SIZE, stack);
+	if(t == NULL){
+		if(kernel_stack != 0) mm_free(kernel_stack);
+		cap_delete(p, cap);
+		return (cap_id){ 0 };
+	}
+	t->id = cap;
+	cap_fill(p, cap, t);
+	reschedule_thread(t);
+	return cap;
 }
 
 void thread_destroy(thread_t *t){

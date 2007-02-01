@@ -73,14 +73,12 @@ static void load(thread_t *t){
 	}
 	pointer entry = load_image((const struct program_header *)image, size);
 	mm_free(image);
-	pointer stack = (entry == 0) ? 0 : mm_valloc(STACK_SIZE);
-	thread_t *program = (stack == 0) ? NULL : user_thread_create(t->process, entry, stack, STACK_SIZE, 0);
-	if(program == NULL){
-		debug_printf("FAILED: can't start it\n");
-		return;
+	if(entry != 0){
+		debug_printf("Entering user-space\n");
 	}
-	debug_printf("Entering user-space\n");
-	reschedule_thread(program);
+	if(entry == 0 || program_thread_create(t->process, entry, 0).id == 0){
+		debug_printf("FAILED: can't start it\n");
+	}
 }
 
 bool start_loader(void){

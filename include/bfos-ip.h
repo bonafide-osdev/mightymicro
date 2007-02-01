@@ -76,7 +76,6 @@ void ipmm_object_close(ipmm_cap_object_t *imo, struct process_s *p, cap_id cap);
 // for if the other end's a machine that stores numbers the other way around)
 bool ipmm_details(cap_id cap, pointer address, pointer size, pointer endian);
 bool ipmm_update(cap_id cap);
-bool ipmm_destroy(cap_id cap);
 
 bool ip_init(void);
 bool ipc_init(void);

@@ -92,7 +92,3 @@ bool ipmm_update(cap_id cap){
 	// this is single-box only, updates are automagical
 	return ipmm_check(cap);
 }
-
-bool ipmm_destroy(cap_id cap){
-	return ipmm_check(cap) && cap_destroy(cap);
-}

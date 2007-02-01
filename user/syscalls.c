@@ -50,8 +50,8 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 				check_addr(d, sizeof(bool)) && ipmm_details(cap, b, c, d);
 		case 14: // ipmm_update ( cap )
 			return ipmm_update(cap);
-		case 15: // ipmm_destroy ( cap )
-			return ipmm_destroy(cap);
+		case 15: // thread_selfid ( )
+			return running_thread()->id.id;
 		case 16: // thread_create ( start , stack )
 			// (either can be the end of something)
 			return (check_addr(a, 1) && check_addr(b - 1, 1)) ? thread_create(a, b).id : 0;

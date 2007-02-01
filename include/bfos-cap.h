@@ -74,10 +74,10 @@ bool cap_create_us(cap_id cap, pointer caps, enum cap_type type, size_t size);
 // the id it has there: ours is gone
 cap_id cap_move(cap_id cap_donate, cap_id cap_to);
 bool cap_destroy(cap_id cap);
-// Make a cap for the running process, and say which process or thread it's for
-// (nothing can use it until then). 0: there's no memory
-cap_id cap_create_empty(enum cap_type type);
-void cap_fill(cap_id cap, void *object);
+// Make a cap for p, and say which process or thread it's for (nothing can use it
+// until then). 0: there's no memory
+cap_id cap_create_empty(struct process_s *p, enum cap_type type);
+void cap_fill(struct process_s *p, cap_id cap, void *object);
 // The process that one of our caps is for (NULL if it isn't one). process_unuse it
 struct process_s *cap_find_process(cap_id cap);
 

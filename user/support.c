@@ -5,39 +5,15 @@
 
 #include "bfos-all.h"
 
-// A thread of a program, with a stack for when it's in the kernel
-static thread_t *make_thread(process_t *p, pointer start, pointer stack){
-	pointer kernel_stack = mm_valloc(STACK_SIZE);
-	if(kernel_stack == 0){
-		return NULL;
-	}
-	thread_t *t = user_thread_create(p, start, kernel_stack, STACK_SIZE, stack);
-	if(t == NULL){
-		mm_free(kernel_stack);
-	}
-	return t;
-}
-
 cap_id thread_create(pointer start, pointer stack){
-	cap_id cap = cap_create_empty(thread_cap_t);
-	if(cap.id == 0){
-		return cap;
-	}
-	thread_t *t = make_thread(running_proc(), start, stack);
-	if(t == NULL){
-		cap_destroy(cap);
-		return (cap_id){ 0 };
-	}
-	cap_fill(cap, t);
-	reschedule_thread(t);
-	return cap;
+	return program_thread_create(running_proc(), start, stack);
 }
 
 cap_id us_process_create(bool force_local, pointer machine_type, size_t mt_size){
 	(void)force_local; // (there's nowhere else yet)
 	(void)machine_type;
 	(void)mt_size;
-	cap_id cap = cap_create_empty(process_cap_t);
+	cap_id cap = cap_create_empty(running_proc(), process_cap_t);
 	if(cap.id == 0){
 		return cap;
 	}
@@ -46,7 +22,7 @@ cap_id us_process_create(bool force_local, pointer machine_type, size_t mt_size)
 		cap_destroy(cap);
 		return (cap_id){ 0 };
 	}
-	cap_fill(cap, p);
+	cap_fill(running_proc(), cap, p);
 	process_unuse(p); // (the cap keeps it)
 	return cap;
 }
@@ -82,12 +58,9 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack){
 	if(p == NULL){
 		return false;
 	}
-	thread_t *t = make_thread(p, start, stack);
-	if(t != NULL){
-		reschedule_thread(t);
-	}
+	cap_id thread = program_thread_create(p, start, stack);
 	process_unuse(p);
-	return t != NULL;
+	return thread.id != 0;
 }
 
 pointer phys_grab_range(pointer start, size_t size){
