@@ -61,6 +61,30 @@ static bool give_process(process_t * p, process_t * other){
 	return true;
 }
 
+// Two processes that send messages to each other
+static bool start_tests(void){
+	process_t * p1 = process_create("test process 1");
+	process_t * p2 = process_create("test process 2");
+	if(p1 == NULL || p2 == NULL || !give_process(p1, p2) || !give_process(p2, p1)){
+		debug_printf("couldn't make two processes\n");
+		return false;
+	}
+	test_procs[0] = p1;
+	test_procs[1] = p2;
+	for(int i = 0; i < TEST_THREADS; i++){
+		pointer stack = mm_valloc(STACK_SIZE);
+		thread_t * t = (stack == 0) ? NULL : kernel_thread_create((i & 1) ? p2 : p1, thread, stack, STACK_SIZE);
+		if(t == NULL){
+			debug_printf("couldn't make thread %i\n", i);
+			return false;
+		}
+		reschedule_thread(t);
+	}
+	process_unuse(p1); // (their threads keep them)
+	process_unuse(p2);
+	return true;
+}
+
 int main(void){
 	debug_printf("MM (mighty micro), a kernel for BFOS\nStarting up\n");
 	debug_printf("Starting system ... ");
@@ -103,38 +127,28 @@ int main(void){
 		debug_printf("couldn't find the modules\n");
 		return 1;
 	}
-	process_t * p1 = process_create("test process 1");
-	process_t * p2 = process_create("test process 2");
-	if(p1 == NULL || p2 == NULL || !give_process(p1, p2) || !give_process(p2, p1)){
-		debug_printf("couldn't make two processes\n");
-		return 1;
-	}
-	test_procs[0] = p1;
-	test_procs[1] = p2;
-	for(int i = 0; i < TEST_THREADS; i++){
-		pointer stack = mm_valloc(STACK_SIZE);
-		thread_t * t = (stack == 0) ? NULL : kernel_thread_create((i & 1) ? p2 : p1, thread, stack, STACK_SIZE);
-		if(t == NULL){
-			debug_printf("couldn't make thread %i\n", i);
-			return 1;
-		}
-		reschedule_thread(t);
-	}
-	process_unuse(p1); // (their threads keep them)
-	process_unuse(p2);
 	if(!collector_init()){
 		debug_printf("couldn't start the collector\n");
 		return 1;
 	}
-	if(!start_loader()){
-		debug_printf("couldn't start the loader\n");
-		return 1;
+	if(have_loader()){
+		if(!start_loader()){
+			debug_printf("couldn't start the loader\n");
+			return 1;
+		}
+	}else{
+		debug_printf("Not loading anything\n");
+		if(!start_tests()){
+			return 1;
+		}
 	}
 	if(!arch_start_cpus()){
 		debug_printf("couldn't start the processors\n");
 		return 1;
 	}
 	lock_queues(); // (the thread unlocks them)
-	switch_to_thread(pick_thread(&my_cpu->runnable_queue));
+	thread_t * next = pick_thread(&my_cpu->runnable_queue);
+	// (the other processors can have taken all of them already)
+	switch_to_thread((next != NULL) ? next : my_cpu->idle);
 	return 1; // (it doesn't come back here)
 }

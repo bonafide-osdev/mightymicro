@@ -59,7 +59,6 @@ static pointer load_image(const struct program_header *image, size_t size){
 
 // This runs in the new process, so its memory can just be written to
 static void load(thread_t *t){
-	t->process->priority = finished_soon; // (like the programs it starts)
 	const mod_t *mod = find_loader();
 	size_t size = mod->end - mod->start;
 	debug_printf("Loading module %s\n", mod->name);
@@ -81,14 +80,14 @@ static void load(thread_t *t){
 	}
 }
 
+bool have_loader(void){
+	return find_loader() != NULL;
+}
+
 bool start_loader(void){
-	if(find_loader() == NULL){
-		debug_printf("Not loading anything\n");
-		return true;
-	}
 	process_t *p = process_create("loader");
 	if(p == NULL) return false;
-	p->priority = finished_later; // (once main's threads are done)
+	p->priority = finished_soon; // (like the programs it starts)
 	pointer stack = mm_valloc(STACK_SIZE);
 	thread_t *t = (stack == 0) ? NULL : kernel_thread_create(p, load, stack, STACK_SIZE);
 	if(t != NULL) reschedule_thread(t);

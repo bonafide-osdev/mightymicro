@@ -164,7 +164,8 @@ __C void thread_destroy(thread_t *t);
 __C void process_end(process_t *p);
 __C void process_destroy(process_t *p); // (nothing can be using it)
 
-// Start the program that starts the others, if there is one (false: it can't)
+// Is there a program that starts the others ? Start it (false: it can't)
+__C bool have_loader(void);
 __C bool start_loader(void);
 
 // (for syscalls)
