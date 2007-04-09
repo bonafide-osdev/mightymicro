@@ -81,7 +81,7 @@ bool paging_map(pointer virt, pointer phys, pointer mode){
 	u32 idx_dir = virt / 0x400000; // which table to use
 	u32 idx_table = (virt % 0x400000) / PAGE_SIZE; // which entry to use
 	if(!(mode & PRESENT)){
-		debug_printf("mapping %x <= %x without setting PRESENT bit!!!!!\n",virt,phys);
+		debug_printf("mapping %lx <= %lx without setting PRESENT bit!!!!!\n",virt,phys);
 	}
 	mm_phys_reference(phys);
 	lock_grab(&paging_lock);
@@ -343,7 +343,7 @@ void pagefault_handler(arch_stack_t *stack){
 	lock_release(&paging_lock);
 	if(!done){ // a NULL pointer, or there's no memory left
 		lock_grab(&print_lock);
-		debug_printf("PF @ 0x%x { 0x%x in %p }\n", cr2, stack->eip, (void *)(my_cpu ? running_thread() : NULL));
+		debug_printf("PF @ 0x%lx { 0x%x in %p }\n", cr2, stack->eip, (void *)(my_cpu ? running_thread() : NULL));
 		do_debug_printf(stack);
 		lock_release(&print_lock);
 		print_scheduling(); // (its locks come before print_lock)

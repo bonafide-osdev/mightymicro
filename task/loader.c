@@ -37,11 +37,11 @@ static pointer load_image(const struct program_header *image, size_t size){
 		return 0;
 	}
 	debug_printf("\tMagic ok\n");
-	debug_printf("\tLoad address = 0x%x\n", image->start);
-	debug_printf("\tText/data end = 0x%x\n", image->edata);
-	debug_printf("\tBSS start = 0x%x\n", image->bss);
-	debug_printf("\tBSS end = 0x%x\n", image->end);
-	debug_printf("\tEntry point = 0x%x\n", image->entry);
+	debug_printf("\tLoad address = 0x%lx\n", image->start);
+	debug_printf("\tText/data end = 0x%lx\n", image->edata);
+	debug_printf("\tBSS start = 0x%lx\n", image->bss);
+	debug_printf("\tBSS end = 0x%lx\n", image->end);
+	debug_printf("\tEntry point = 0x%lx\n", image->entry);
 	if(image->start % PAGE_SIZE != 0 || image->edata <= image->start || image->edata - image->start > size ||
 	   image->bss < image->edata || image->end < image->bss ||
 	   image->entry < image->start || image->entry >= image->edata){

@@ -1,8 +1,9 @@
 # MM (mighty micro), svn r977: a kernel of its own. What depends on the machine
 # is in arch-$(ARCH):
-# - linux: the kernel is an ordinary (32-bit) program
+# - linux: the kernel is an ordinary program
 # - x86 (svn r1038): it's started by initldr (since svn r1119)
 # (user/ is the system calls: there's nothing to run programs in on Linux)
+# (BITS=64 makes that a 64-bit one, to test what isn't for a machine with)
 # GPREFIX is the prefix of the compiler for that machine
 ARCH ?= linux
 C_CODE = main.c system.c \
@@ -30,8 +31,9 @@ all: $(PROGRAMS)
 
 INSTALL_BINS = $(PROGRAMS)
 
-CFLAGS += -m32
-CXXFLAGS += -Iinclude -DARCH_$(ARCH) -m32
+BITS ?= 32
+CFLAGS += -m$(BITS)
+CXXFLAGS += -Iinclude -DARCH_$(ARCH) -m$(BITS)
 
 include $(BUILD_HELPERS)/Makefile.common
 
@@ -43,15 +45,15 @@ CXXFLAGS := $(filter-out -ffreestanding -nostdinc -nostdlib -fno-rtti -fno-excep
 
 mm-linux: $(ALL_OBJS)
 	@echo Linking $(@)...
-	$(Q)$(GCC) -m32 -no-pie -o $(@) $(OBJECTS) -lpthread
+	$(Q)$(GCC) -m$(BITS) -no-pie -o $(@) $(OBJECTS) -lpthread
 
 mm-test: $(MM_TEST_OBJS)
 	@echo Linking $(@)...
-	$(Q)$(GPP) -m32 -no-pie -o $(@) $(MM_TEST_OBJS) -lpthread
+	$(Q)$(GPP) -m$(BITS) -no-pie -o $(@) $(MM_TEST_OBJS) -lpthread
 
 task-test: $(TASK_TEST_OBJS)
 	@echo Linking $(@)...
-	$(Q)$(GPP) -m32 -no-pie -o $(@) $(TASK_TEST_OBJS) -lpthread
+	$(Q)$(GPP) -m$(BITS) -no-pie -o $(@) $(TASK_TEST_OBJS) -lpthread
 
 else
 # ---- x86 ----

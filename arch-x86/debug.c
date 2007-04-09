@@ -74,10 +74,10 @@ void debug_backtrace(pointer ebp)
 		// (a call that doesn't return can be the last thing in its function)
 		const char *name = ksyms_getsym(f->ret - 1, &offset);
 		const struct frame *caller = f->ebp;
-		debug_printf("0x%x <%s+0x%x>", f->ret, name, (u32)offset + 1);
+		debug_printf("0x%lx <%s+0x%x>", f->ret, name, (u32)offset + 1);
 		if(is_frame(caller)) {
 			/* Its arguments are in the next stack frame */
-			debug_printf(" (0x%x, 0x%x, 0x%x)", caller->arg[0], caller->arg[1], caller->arg[2]);
+			debug_printf(" (0x%lx, 0x%lx, 0x%lx)", caller->arg[0], caller->arg[1], caller->arg[2]);
 		}
 		debug_printf("\n");
 	}

@@ -5,7 +5,7 @@
 
 #define PAGE_SIZE 4096
 #define SHARE_SIZE 0x400000 // what one page table maps, which is what processes can share
-#define PAGE_MASK 0xFFFFF000
+#define PAGE_MASK (~(pointer)(PAGE_SIZE - 1))
 #define WRITABLE 1
 #define PRESENT 2
 

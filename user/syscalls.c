@@ -85,9 +85,9 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			return true;
 		case 30: { // set_description ( 16 chars of it )
 			union {
-				pointer regs[4];
+				u32 regs[4]; // (it's 4 bytes in each, however big they are)
 				char str[17];
-			} description = { .regs = { a, b, c, d } };
+			} description = { .regs = { (u32)a, (u32)b, (u32)c, (u32)d } };
 			description.str[16] = '\0';
 			set_description(running_proc(), description.str);
 			return true;
@@ -98,7 +98,7 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 32: // get_thread_data ( )
 			return running_thread()->data;
 		default:
-			debug_printf("DIDNT understand system call %u\n", id);
+			debug_printf("DIDNT understand system call %lu\n", id);
 			return false;
 	}
 }

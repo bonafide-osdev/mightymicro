@@ -22,7 +22,7 @@ void print_processes(void){
 	for(process_t *p = system.process; p != NULL; p = p->next){
 		size_t used = vus_used(p), there = paging_user_size(p);
 		lock_grab(&print_lock);
-		printf("%u KB of memory, %u KB of it used: ", used / 1024, there / 1024);
+		printf("%zu KB of memory, %zu KB of it used: ", used / 1024, there / 1024);
 		print_process(p);
 		lock_release(&print_lock);
 	}
@@ -34,7 +34,7 @@ void print_thread(thread_t *thread){
 		printf("NULL thread\n");
 		return;
 	}
-	printf("thread at 0x%p, PC = 0x%x, SP = 0x%x, part of ", (void *)thread, arch_thread_pc(thread), arch_thread_sp(thread));
+	printf("thread at 0x%p, PC = 0x%lx, SP = 0x%lx, part of ", (void *)thread, arch_thread_pc(thread), arch_thread_sp(thread));
 	print_process(thread->process);
 }
 
@@ -63,7 +63,7 @@ void print_scheduling(void)
 	lock_queues();
 	lock_grab(&print_lock);
 	for (size_t i = 0; i < system.cpu_c; i++) {
-		printf("CPU%u is running ", i);
+		printf("CPU%zu is running ", i);
 		print_thread(system.cpu[i]->running);
 		printf("These threads are waiting to run on it:\n");
 		print_queue(&system.cpu[i]->runnable_queue);

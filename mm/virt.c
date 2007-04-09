@@ -100,7 +100,7 @@ pointer mm_malloc(size_t size){
 		c = c->next;
 	}
 	if(c == &vme || (vb = vmblock_grab()) == NULL){
-		debug_printf("MALLOC: no room for 0x%x\n", size);
+		debug_printf("MALLOC: no room for 0x%zx\n", size);
 		lock_release(&vk_lock);
 		return 0;
 	}
@@ -136,7 +136,7 @@ pointer mm_valloc(size_t size){
 	if(c != &vms && start == c->start){ // all of it
 		c->free = false;
 	}else if(c == &vms || (vb = vmblock_grab()) == NULL){
-		debug_printf("VALLOC: no room for 0x%x\n", size);
+		debug_printf("VALLOC: no room for 0x%zx\n", size);
 		start = 0;
 	}else{
 		// take the end of it (with what's left of the last page)
@@ -157,7 +157,7 @@ void mm_free(pointer address){
 		vb = vb->next;
 	}
 	if(vb == &vme || vb->free){
-		debug_printf("FREE: 0x%x doesnt exist in the list\n", address);
+		debug_printf("FREE: 0x%lx doesnt exist in the list\n", address);
 		lock_release(&vk_lock);
 		return;
 	}
@@ -201,7 +201,7 @@ pointer mm_realloc(pointer address, size_t size){
 	size_t old = (vb != &vme && !vb->free) ? vb->size : 0;
 	lock_release(&vk_lock);
 	if(old == 0){
-		debug_printf("REALLOC: 0x%x doesnt exist in the list\n", address);
+		debug_printf("REALLOC: 0x%lx doesnt exist in the list\n", address);
 		return 0;
 	}
 	if(size == old){

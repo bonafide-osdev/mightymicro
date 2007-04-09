@@ -69,9 +69,11 @@ bool arch_cleanup(void){
 
 // Threads are switched with ucontext. (svn used GNU Pth, which isn't kept up)
 
-static void thread_main(unsigned thread, unsigned start){
+// (makecontext's arguments are ints: it's running, and its start is on its stack)
+static void thread_main(void){
 	finish_context_switch();
-	((void (*)(thread_t *))start)((thread_t *)thread);
+	pointer start = ((pointer *)(running_thread()->arch.context.uc_stack.ss_sp))[0];
+	((void (*)(thread_t *))start)(running_thread());
 	thread_delete_self();
 }
 
@@ -90,7 +92,8 @@ bool arch_kernel_thread_create(thread_t *thread, pointer start, pointer stack, s
 	context->uc_stack.ss_sp = (void *)stack;
 	context->uc_stack.ss_size = size;
 	context->uc_link = NULL;
-	makecontext(context, (void (*)(void))thread_main, 2, (unsigned)thread, start);
+	((pointer *)stack)[0] = start; // (the end that's used last)
+	makecontext(context, thread_main, 0);
 	return true;
 }
 
@@ -108,12 +111,20 @@ void set_address_space(process_t *process){
 	(void)process;
 }
 
+#ifdef __LP64__
+#define REG_PC REG_RIP
+#define REG_SP REG_RSP
+#else
+#define REG_PC REG_EIP
+#define REG_SP REG_ESP
+#endif
+
 pointer arch_thread_pc(thread_t *thread){
-	return thread->arch.context.uc_mcontext.gregs[REG_EIP];
+	return thread->arch.context.uc_mcontext.gregs[REG_PC];
 }
 
 pointer arch_thread_sp(thread_t *thread){
-	return thread->arch.context.uc_mcontext.gregs[REG_ESP];
+	return thread->arch.context.uc_mcontext.gregs[REG_SP];
 }
 
 // Returns when something switches back to the thread that called it. (The queues

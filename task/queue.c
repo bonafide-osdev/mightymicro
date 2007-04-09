@@ -224,6 +224,7 @@ void unqueue_thread(thread_t * thread)
 static void check_queue_invariant(queue_entry_t * entry, queue_entry_t * parent,
 	queue_t * parent_queue)
 {
+	(void)parent_queue; // (assert can be nothing)
 	if (!entry) return;
 
 	// The parent comes first.

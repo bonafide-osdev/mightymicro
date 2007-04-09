@@ -45,7 +45,7 @@ static int l2str(unsigned char *dest, unsigned long num, unsigned short base) {
 }
 
 int vsprintf(char *result,const char *frmt,va_list args){
-	int i=0,o=0,i2=0,v;
+	int i=0,o=0,i2=0;
 	char *c;
 	char c2;
 	while(frmt[i] != '\0'){
@@ -53,20 +53,22 @@ int vsprintf(char *result,const char *frmt,va_list args){
 			result[o] = frmt[i];
 			i++;o++;
 		}else{
-			if(frmt[i+1] == 'l') i++;
+			// (a size_t's as big as a long)
+			bool is_long = (frmt[i+1] == 'l' || frmt[i+1] == 'z');
+			if(is_long) i++;
 			if(frmt[i+1] == 'i' || frmt[i+1] == 'd'){
-				v = va_arg(args,int);
+				long v = is_long ? va_arg(args, long) : va_arg(args, int);
+				unsigned long size = v;
 				if (v < 0) {
-					result[o] = '-';
-					result++;
-					v = -v;
+					result[o++] = '-';
+					size = -size;
 				}
-				i2 = l2str((unsigned char *)&result[o],v,10);
-				o += i2;
+				o += l2str((unsigned char *)&result[o], size, 10);
 				i += 2;
 			}else if(frmt[i+1] == 'x' || frmt[i+1] == 'p' || frmt[i+1] == 'u'){
-				i2 = l2str((unsigned char *)&result[o], va_arg(args, unsigned int), (frmt[i+1] == 'u') ? 10 : 16);
-				o += i2;
+				is_long |= (frmt[i+1] == 'p'); // (and so's a pointer)
+				unsigned long v = is_long ? va_arg(args, unsigned long) : va_arg(args, unsigned int);
+				o += l2str((unsigned char *)&result[o], v, (frmt[i+1] == 'u') ? 10 : 16);
 				i += 2;
 			}else if(frmt[i+1] == 's'){
 				i2 = 0;

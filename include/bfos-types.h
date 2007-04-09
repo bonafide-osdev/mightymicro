@@ -24,10 +24,10 @@ typedef _Bool bool;
 #define false ((bool) 0)
 #endif
 
-typedef u32 pointer;
+typedef unsigned long pointer; // an address: this is as big as one on every machine
 #ifndef ARCH_linux
 #define NULL ((void *) 0)
-typedef unsigned int size_t;
+typedef __SIZE_TYPE__ size_t;
 typedef s64 time_t;
 #endif
 

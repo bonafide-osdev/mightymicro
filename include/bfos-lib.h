@@ -13,6 +13,9 @@
 #include <stdio.h>
 #include <string.h>
 
+// (it isn't marked, and -fno-builtin stops gcc from knowing what it is)
+__C int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+
 #else
 
 typedef __builtin_va_list va_list;
@@ -20,7 +23,7 @@ typedef __builtin_va_list va_list;
 #define va_start(v,l)    __builtin_va_start(v,l)
 #define va_end(v)    __builtin_va_end(v)
 
-// (these know %i %d %u %x %p %s %c)
+// (these know %i %d %u %x, with l or z too, and %p %s %c)
 int vsprintf(char *result, const char *frmt, va_list args) __attribute__((format(printf, 2, 0)));
 int sprintf(char *buffer, const char *format, ...) __attribute__((format(printf, 2, 3)));
 int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));

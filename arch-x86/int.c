@@ -125,9 +125,9 @@ void do_debug_printf(const arch_stack_t *stack){
 	debug_printf("CPU%i:\nss = 0x%x\teflags = 0x%x\n"
 	"error = 0x%x\tinterrupt = 0x%x\n"
 	"eax = 0x%x\tebx = 0x%x\necx = 0x%x\tedx = 0x%x\n"
-	"esp = 0x%x\tebp = 0x%x\nesi = 0x%x\tedi = 0x%x\n"
-	"cs = 0x%x\teip = 0x%x (0x%x)\n"
-	"cr2 = 0x%x\tcr3 = 0x%x\n",
+	"esp = 0x%lx\tebp = 0x%x\nesi = 0x%x\tedi = 0x%x\n"
+	"cs = 0x%x\teip = 0x%x (0x%lx)\n"
+	"cr2 = 0x%lx\tcr3 = 0x%lx\n",
 	(int)my_cpu_id,
 	program ? stack->ss : 0x10,
 	stack->eflags,
@@ -137,7 +137,7 @@ void do_debug_printf(const arch_stack_t *stack){
 	stack->ebx,
 	stack->ecx,
 	stack->edx,
-	program ? stack->esp : (pointer)&stack->esp,
+	program ? (pointer)stack->esp : (pointer)&stack->esp,
 	stack->ebp,
 	stack->esi,
 	stack->edi,

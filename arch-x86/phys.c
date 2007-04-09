@@ -17,8 +17,8 @@ static u32 *phys_refcounter; // how many references there are to each page
 static lock_t phys_lock;
 
 // Have the page fault first, if there's going to be one: these stay mapped
-static inline void touch(volatile u32 *p){
-	(void)*p;
+static inline void touch(const volatile void *p){
+	(void)*(const volatile u8 *)p;
 }
 
 u32 mm_phys_reference(pointer page){
