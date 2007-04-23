@@ -12,8 +12,12 @@ void interrupt_handler(arch_stack_t *stack); // (interrupts.s calls it)
 
 // Say that an interrupt has been dealt with
 void eoi(void);
-// Show the registers of what was interrupted
+// What was interrupted (regs.c): show its registers
 void do_debug_printf(const arch_stack_t *stack);
+// where it was
+pointer stack_pc(const arch_stack_t *stack);
+// and do the system call that it wants
+void stack_syscall(arch_stack_t *stack, u32 id);
 // Let an irq happen, or not
 bool int_on(u8 irq);
 bool int_off(u8 irq);

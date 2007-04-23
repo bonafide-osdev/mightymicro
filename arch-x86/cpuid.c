@@ -8,18 +8,18 @@
 
 #define EFLAGS_ID (1 << 21) // can be changed if there's a cpuid instruction
 
-static u32 read_eflags(void){
-	u32 result;
-	__asm__ volatile("pushfl; popl %0" : "=r"(result));
+static pointer read_eflags(void){
+	pointer result;
+	__asm__ volatile("pushf; pop %0" : "=r"(result));
 	return result;
 }
 
-static void write_eflags(u32 u){
-	__asm__ volatile("pushl %0; popfl" : : "r"(u) : "cc");
+static void write_eflags(pointer u){
+	__asm__ volatile("push %0; popf" : : "r"(u) : "cc");
 }
 
 static bool check_cpuid(void){
-	u32 orig_eflags = read_eflags();
+	pointer orig_eflags = read_eflags();
 	write_eflags(orig_eflags ^ EFLAGS_ID);
 	bool found = ((read_eflags() ^ orig_eflags) & EFLAGS_ID) != 0;
 	write_eflags(orig_eflags);

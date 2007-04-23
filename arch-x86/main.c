@@ -37,10 +37,10 @@ static void __attribute__((section("init"))) find_cpus(void){
 }
 
 bool __attribute__((section("init"))) arch_system_init(void){
-	system.k_virt_start = 0xF8400000;
-	system.k_virt_stop = 0xFE000000; // (the kernel is there, then what initldr mapped)
+	system.k_virt_start = HEAP_START;
+	system.k_virt_stop = HEAP_STOP;
 	system.u_virt_start = 0x400000;
-	system.u_virt_stop = KERNEL_START;
+	system.u_virt_stop = USER_STOP;
 	system.arch.apic_addr = mb_info->apic;
 	system.arch.ioapic_addr = mb_info->ioapic;
 	find_cpus();

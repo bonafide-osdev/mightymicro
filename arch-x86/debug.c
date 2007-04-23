@@ -49,13 +49,15 @@ const char *ksyms_getsym(pointer address, size_t *offset)
 struct frame {
 	struct frame *ebp;
 	pointer ret;
+#ifdef ARCH_x86
 	pointer arg[3]; // (if it has that many)
+#endif
 };
 
 static bool is_frame(const struct frame *f)
 {
 	pointer p = (pointer)f;
-	return p >= KERNEL_START && p < PAGE_TABLES - sizeof(struct frame) && p % sizeof(pointer) == 0 && paging_phys_addr(p) != 0;
+	return p >= KERNEL_START && p % sizeof(pointer) == 0 && paging_phys_addr(p) != 0 && paging_phys_addr(p + sizeof(struct frame) - 1) != 0;
 }
 
 // Print the functions that called each other, from the one with this ebp
@@ -73,12 +75,14 @@ void debug_backtrace(pointer ebp)
 		size_t offset;
 		// (a call that doesn't return can be the last thing in its function)
 		const char *name = ksyms_getsym(f->ret - 1, &offset);
-		const struct frame *caller = f->ebp;
 		debug_printf("0x%lx <%s+0x%x>", f->ret, name, (u32)offset + 1);
+#ifdef ARCH_x86 // (AMD64's are in registers)
+		const struct frame *caller = f->ebp;
 		if(is_frame(caller)) {
 			/* Its arguments are in the next stack frame */
 			debug_printf(" (0x%lx, 0x%lx, 0x%lx)", caller->arg[0], caller->arg[1], caller->arg[2]);
 		}
+#endif
 		debug_printf("\n");
 	}
 	lock_release(&print_lock);

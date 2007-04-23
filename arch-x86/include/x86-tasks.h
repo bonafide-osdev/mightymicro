@@ -13,7 +13,11 @@ typedef struct {
 } __attribute__((packed)) gdt_descriptor;
 
 // Each processor has its own, for the last two
+#ifdef ARCH_AMD64
+#define GDT_ENTRIES 8 // (the TSS's is twice the size)
+#else
 #define GDT_ENTRIES 7
+#endif
 #define GDT_TLS 5
 #define GDT_TSS 6
 extern gdt_descriptor gdt[GDT_ENTRIES]; // the first processor's (in gdt.inc)

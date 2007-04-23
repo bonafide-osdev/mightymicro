@@ -3,15 +3,16 @@
 // is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
-#define KERNEL_START 0xF8000000 // what's from here on is the kernel's, in every process
-#define PAGE_TABLES 0xFFC00000 // where all the page tables are (the page directory is the last one)
-
 // asm goodies
 // we have changed the mapping of a page
 // so the cpu better update its knowledge of mapping
-void resetpg(pointer addr);
+static inline void resetpg(pointer addr){
+	__asm__ volatile("invlpg (%0)" : : "r"(addr) : "memory");
+}
 // change to the specific cr3 (page directory)
-void write_cr3(pointer cr3);
+static inline void write_cr3(pointer cr3){
+	__asm__ volatile("mov %0, %%cr3" : : "r"(cr3) : "memory");
+}
 
 // the processor's control registers
 static inline pointer read_cr0(void){

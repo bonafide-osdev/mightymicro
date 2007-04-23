@@ -119,42 +119,6 @@ static void irq_handler(u8 irq){
 	}
 }
 
-void do_debug_printf(const arch_stack_t *stack){
-	// (the processor only pushes esp and ss when it was a program's)
-	bool program = (stack->cs & 3) != 0;
-	debug_printf("CPU%i:\nss = 0x%x\teflags = 0x%x\n"
-	"error = 0x%x\tinterrupt = 0x%x\n"
-	"eax = 0x%x\tebx = 0x%x\necx = 0x%x\tedx = 0x%x\n"
-	"esp = 0x%lx\tebp = 0x%x\nesi = 0x%x\tedi = 0x%x\n"
-	"cs = 0x%x\teip = 0x%x (0x%lx)\n"
-	"cr2 = 0x%lx\tcr3 = 0x%lx\n",
-	(int)my_cpu_id,
-	program ? stack->ss : 0x10,
-	stack->eflags,
-	stack->error,
-	stack->interrupt,
-	stack->eax,
-	stack->ebx,
-	stack->ecx,
-	stack->edx,
-	program ? (pointer)stack->esp : (pointer)&stack->esp,
-	stack->ebp,
-	stack->esi,
-	stack->edi,
-	stack->cs,
-	stack->eip,
-	paging_phys_addr(stack->eip),
-	read_cr2(),
-	read_cr3()
-	);
-	if(!program){
-		size_t offset;
-		const char *name = ksyms_getsym(stack->eip, &offset);
-		debug_printf("in <%s+0x%x>, from:\n", name, (u32)offset);
-		debug_backtrace(stack->ebp);
-	}
-}
-
 // stack has the interrupted code's registers. (It's part of the running thread's,
 // so this can switch to another one)
 void interrupt_handler(arch_stack_t *stack) {
@@ -163,8 +127,7 @@ void interrupt_handler(arch_stack_t *stack) {
 		return;
 	}
 	if(stack->interrupt >= SYSCALL_INT && stack->interrupt < SYSCALL_INT + SYSCALLS){
-		stack->eax = syscall_do(stack->interrupt - SYSCALL_INT, stack->eax, stack->esi,
-			stack->ecx, stack->edx, stack->edi);
+		stack_syscall(stack, stack->interrupt - SYSCALL_INT);
 		return;
 	}
 	switch(stack->interrupt){
@@ -202,7 +165,7 @@ void interrupt_handler(arch_stack_t *stack) {
 			break;
 	}
 	lock_grab(&print_lock); // (so it's all together)
-	debug_printf("DIDNT UNDERSTAND 0x%x\n", stack->interrupt);
+	debug_printf("DIDNT UNDERSTAND 0x%x\n", (u32)stack->interrupt);
 	do_debug_printf(stack);
 	lock_release(&print_lock);
 	print_scheduling(); // (its locks come before print_lock)

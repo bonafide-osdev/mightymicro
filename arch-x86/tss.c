@@ -18,7 +18,9 @@ void gdt_set_base(gdt_descriptor *d, pointer base){
 void tss_init(void){
 	tss_t *t = &tss[my_cpu_id];
 	memset(t, 0, sizeof(tss_t));
+#ifdef ARCH_x86
 	t->ss0 = 0x10;
+#endif
 	t->IO_map = sizeof(tss_t); // (there isn't one)
 
 	gdt_descriptor *d = &my_gdt()[GDT_TSS];
@@ -26,9 +28,12 @@ void tss_init(void){
 	d->gran_lim2 = 0;
 	gdt_set_base(d, (pointer)t);
 	d->access = 0x89; // (not in use)
+#ifdef ARCH_AMD64 // (the rest of the address is in the next one)
+	*(u64 *)&d[1] = (pointer)t >> 32;
+#endif
 	__asm__ volatile("ltr %%ax" : : "a"(GDT_TSS * sizeof(gdt_descriptor)) : "memory");
 }
 
 void tss_set_stack(pointer stack){
-	tss[my_cpu_id].esp0 = stack;
+	tss[my_cpu_id].sp0 = stack;
 }

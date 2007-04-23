@@ -58,10 +58,12 @@ task-test: $(TASK_TEST_OBJS)
 else
 # ---- x86 ----
 C_CODE += lib/main.c $(addprefix arch-x86/, apic.c cmos.c cpuid.c debug.c fpu.c int.c ioapic.c main.c memfunc.c \
-	multiboot.c paging.c phys.c pic.c smp.c tasks.c tss.c) \
+	multiboot.c paging.c phys.c pic.c smp.c tasks.c tss.c) arch-$(ARCH)/regs.c \
 	$(addprefix user/, modules.c support.c syscalls.c)
-ASM_CODE = $(addprefix arch-x86/, start.s helpers.s interrupts.s thread_start.s)
+ASM_CODE = $(addprefix arch-$(ARCH)/, start.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
+LDFLAGS = --oformat elf32-i386
+WORD = dd
 CLEAN = kernel.bin kernel.elf kernel.elf.map ksyms.elf ksyms.elf.map ksyms.s ksyms.o
 
 all: kernel.bin
@@ -77,22 +79,22 @@ CFLAGS += -fno-omit-frame-pointer
 # (.ksyms, for backtraces), which can only be made once it's linked, and
 # kernel.elf has the real one. The table goes after the code, so that no
 # function moves.
-LINK = $(LD) --oformat elf32-i386 --no-warn-rwx-segments -T arch-x86/link.ld
+LINK = $(LD) $(LDFLAGS) --no-warn-rwx-segments -T arch-$(ARCH)/link.ld
 
-ksyms.elf: $(ALL_OBJS) arch-x86/link.ld
+ksyms.elf: $(ALL_OBJS) arch-$(ARCH)/link.ld
 	@echo Linking $(@)...
 	$(Q)$(LINK) -o $(@) -Map $(@).map $(OBJECTS)
 
 ksyms.s: ksyms.elf ksyms.awk
 	@echo Making $(@)...
-	$(Q)$(GPREFIX)nm -n $(<) | awk -f ksyms.awk > $(@).tmp
+	$(Q)$(GPREFIX)nm -n $(<) | awk -v word=$(WORD) -f ksyms.awk > $(@).tmp
 	$(Q)mv $(@).tmp $(@)
 
 kernel.elf: ksyms.elf ksyms.o
 	@echo Linking $(@)...
 	$(Q)$(LINK) -o $(@) -Map $(@).map $(OBJECTS) ksyms.o
 
-# A flat image: its header (see arch-x86/start.s) tells initldr where to map it
+# A flat image: its header (see start.s) tells initldr where to map it
 kernel.bin: kernel.elf
 	@echo Making $(@)...
 	$(Q)$(OBJCOPY) -O binary $(<) $(@)

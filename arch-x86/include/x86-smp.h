@@ -4,6 +4,7 @@
 // this code is covered by the BGL (BFOS Global License)
 
 extern cpu_vars_t cpu_vars[]; // each one's
+#define MSR_GS_BASE 0xC0000101 // (AMD64) where gs is
 
 // Wait for the other processors to have got here from initldr. (They don't run any
 // threads until arch_start_cpus)

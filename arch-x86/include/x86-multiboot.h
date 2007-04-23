@@ -6,8 +6,8 @@
 // What initldr says (it has these in arch-x86.h)
 
 typedef struct mb_cpu_s {
-	u32 id; // its apic's
-	u32 flags; // cpuid flags
+	pointer id; // its apic's
+	pointer flags; // cpuid flags
 	pointer stack; // the top of the stack that initldr starts it with
 	u8 boot; // != 0 means boot processor, == 0 means ap (ie !boot)
 } mb_cpu_t;

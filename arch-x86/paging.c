@@ -6,88 +6,112 @@
 #include "bfos-all.h"
 #include "x86-all.h"
 
-#define KERNEL_TABLES (KERNEL_START / 0x400000) // the kernel's first page table
+// There are LEVELS levels of tables: a level 1 one (a page table) says where pages
+// are, and the others where the tables of the level below are. The top one has
+// itself as one of its entries, so all of the running process's are at PAGE_TABLES.
+#define ENTRIES (PAGE_SIZE / sizeof(pointer)) // how many each has
+#define SPAN(level) ((pointer)PAGE_SIZE << (LEVEL_BITS * ((level) - 1))) // how much one entry's for
+#define TOP_INDEX(virt) (((virt) & ADDRESS_MASK) / SPAN(LEVELS)) // which of the top one's is for this
+#define KERNEL_TABLES TOP_INDEX(KERNEL_START) // the first of those that's the kernel's
 
 // For all the page tables (every process's). What's in phys.c can be used while
 // it's held, but not the other way around
 static lock_t paging_lock;
 
-// A page of the kernel's address space, for pagefault_handler to fill a new page in
-// before it's mapped. (With paging_lock. Only what's below the heap isn't used)
-#define WINDOW KERNEL_START
-
-// This gives a pointer to a page table entry
-static inline pointer * page_address(u32 dir, u32 table) {
-	return (pointer *)(PAGE_TABLES + PAGE_SIZE * dir + 4 * table);
+// The entry for an address in the page table that it's in (so there has to be one)
+static inline pointer *page_entry(pointer virt){
+	return (pointer *)PAGE_TABLES + (virt & ADDRESS_MASK) / PAGE_SIZE;
 }
 
-static inline pointer * page_table_address(u32 dir){
-	return (pointer *)(0xFFFFF000 + (4 * dir));
-}
-
-// Make sure there's a page table there (mode: is it a program's ?). This is with
-// paging_lock
-static void touch_page_table(u32 idx_dir, u16 mode)
-{
-	if(!(*(page_table_address(idx_dir)) & PRESENT)){
-		pointer table = mm_phys_alloc();
-		if(table == 0) return;
-		*(page_table_address(idx_dir)) = table | (mode & USER_MODE) | WRITABLE | PRESENT;
-		memset((void *)page_address(idx_dir,0),0,PAGE_SIZE); // (nothing's in it)
+// and in the level's table. (That's the entry for where the one below is)
+static inline pointer *get_entry(pointer virt, unsigned level){
+	pointer *entry = page_entry(virt);
+	for(unsigned l = 1; l < level; l++){
+		entry = page_entry((pointer)entry);
 	}
+	return entry;
 }
 
-static pointer phys_ref; // where the reference counts are (see phys.c)
+// Is there a table of this level for an address ?
+static bool has_table(pointer virt, unsigned level){
+	for(unsigned l = LEVELS; l > level; l--){
+		if(!(*get_entry(virt, l) & PRESENT)) return false;
+	}
+	return true;
+}
 
-// All of the kernel's page tables: every process has them, so they can't be
-// added later. (initldr made some of them)
-bool __attribute__((section("init"))) paging_init(void){
-	lock_init(&paging_lock);
-	phys_ref = mb_info->phys_ref;
-	for(u32 i = KERNEL_TABLES; i < 1023; i++){
-		touch_page_table(i, 0);
-		if(!(*(page_table_address(i)) & PRESENT)){
-			return false;
+// Make sure there is (mode: is it a program's ?). false: there's no memory. This is
+// with paging_lock
+static bool touch_table(pointer virt, unsigned level, pointer mode){
+	for(unsigned l = LEVELS; l > level; l--){
+		pointer *entry = get_entry(virt, l);
+		if(!(*entry & PRESENT)){
+			pointer table = mm_phys_alloc();
+			if(table == 0) return false;
+			*entry = table | (mode & USER_MODE) | WRITABLE | PRESENT;
+			memset((void *)((pointer)get_entry(virt, l - 1) & PAGE_MASK), 0, PAGE_SIZE); // (nothing's in it)
 		}
 	}
 	return true;
 }
 
+// Every process has the kernel's part of the top table, so nothing can be added to
+// that later. (initldr made some of it)
+bool __attribute__((section("init"))) paging_init(void){
+	lock_init(&paging_lock);
+	for(pointer virt = KERNEL_TABLES_START; virt < KERNEL_TABLES_STOP; virt += SPAN(LEVELS)){
+		if(!touch_table(virt, LEVELS - 1, 0)){
+			return false;
+		}
+	}
+	return touch_table(WINDOW, 1, 0);
+}
+
+// Free what a level's table has for virt on (all of its entries, or the programs' part of
+// the top one), and the tables below it. writable: only the pages that are.
+// Returns how many pages that was
+static size_t free_entries(pointer virt, unsigned level, bool writable){
+	size_t pages = 0;
+	size_t entries = (level == LEVELS) ? KERNEL_TABLES : ENTRIES;
+	for(size_t i = 0; i < entries; i++, virt += SPAN(level)){
+		pointer *entry = get_entry(virt, level);
+		pointer page = *entry;
+		if(!(page & PRESENT)) continue;
+		if(level > 1){
+			pages += free_entries(virt, level - 1, writable);
+		}else if(writable && !(page & WRITABLE)){
+			continue;
+		}
+		*entry = 0;
+		mm_phys_free(page & PAGE_MASK);
+		pages++;
+	}
+	return pages;
+}
+
 // initldr mapped them where they are, below the kernel. (The rest of what's there
 // is its own code, which isn't writable: the other processors come from there)
 size_t paging_free_info(void){
-	size_t pages = 0;
-	for(u32 dir = 0; dir < KERNEL_TABLES; dir++){
-		pointer table = *page_table_address(dir);
-		if(!(table & PRESENT)) continue;
-		for(u32 i = 0; i < 1024; i++){
-			pointer page = *page_address(dir, i);
-			if((page & PRESENT) && (page & WRITABLE)){
-				mm_phys_free(page & PAGE_MASK);
-				pages++;
-			}
-		}
-		*page_table_address(dir) = 0;
-		mm_phys_free(table & PAGE_MASK);
-		pages++;
-	}
+	size_t pages = free_entries(0, LEVELS, true);
 	write_cr3(read_cr3()); // (none of it's mapped now)
 	return pages;
 }
 
 bool paging_map(pointer virt, pointer phys, pointer mode){
 	assert(virt % PAGE_SIZE == 0 && phys % PAGE_SIZE == 0);
-
-	u32 idx_dir = virt / 0x400000; // which table to use
-	u32 idx_table = (virt % 0x400000) / PAGE_SIZE; // which entry to use
 	if(!(mode & PRESENT)){
 		debug_printf("mapping %lx <= %lx without setting PRESENT bit!!!!!\n",virt,phys);
 	}
 	mm_phys_reference(phys);
 	lock_grab(&paging_lock);
-	touch_page_table(idx_dir, mode);
-	pointer old = *(page_address(idx_dir,idx_table));
-	*(page_address(idx_dir,idx_table)) = phys | mode; // map in the new page
+	if(!touch_table(virt, 1, mode)){
+		lock_release(&paging_lock);
+		mm_phys_free(phys);
+		return false;
+	}
+	pointer *entry = page_entry(virt);
+	pointer old = *entry;
+	*entry = phys | mode; // map in the new page
 	resetpg(virt); // update the cache
 	if(old & PRESENT){
 		flush_others(virt);
@@ -100,27 +124,26 @@ bool paging_map(pointer virt, pointer phys, pointer mode){
 }
 
 // What's in the page table for this address (0: there isn't one)
-static pointer get_entry(pointer virt){
+static pointer read_entry(pointer virt){
 	pointer entry = 0;
 	lock_grab(&paging_lock);
-	if(*(page_table_address(virt / 0x400000)) & PRESENT){
-		entry = *(page_address(virt / 0x400000, (virt % 0x400000) / PAGE_SIZE));
+	if(has_table(virt, 1)){
+		entry = *page_entry(virt);
 	}
 	lock_release(&paging_lock);
 	return entry;
 }
 
 pointer paging_phys_addr(pointer virt){
-	pointer entry = get_entry(virt);
+	pointer entry = read_entry(virt);
 	return (entry & PRESENT) ? entry & PAGE_MASK : 0;
 }
 
 void paging_set_flags(pointer virt, u16 mode){
-	u32 idx_dir = virt / 0x400000;
-	u32 idx_table = (virt % 0x400000) / PAGE_SIZE;
 	lock_grab(&paging_lock);
-	if(*(page_table_address(idx_dir)) & PRESENT){ // is there even a page table ?
-		*(page_address(idx_dir,idx_table)) = (*(page_address(idx_dir,idx_table)) & PAGE_MASK) | mode;
+	if(has_table(virt, 1)){ // is there even a page table ?
+		pointer *entry = page_entry(virt);
+		*entry = (*entry & PAGE_MASK) | mode;
 		resetpg(virt); // update the cache
 		flush_others(virt);
 	}
@@ -128,13 +151,12 @@ void paging_set_flags(pointer virt, u16 mode){
 }
 
 void paging_unmap(pointer virt){
-	u32 idx_dir = virt / 0x400000;
-	u32 idx_table = (virt % 0x400000) / PAGE_SIZE;
 	pointer old = 0;
 	lock_grab(&paging_lock);
-	if(*(page_table_address(idx_dir)) & PRESENT){ // is there even a page table ?
-		old = *(page_address(idx_dir,idx_table)) & PAGE_MASK;
-		*(page_address(idx_dir,idx_table)) = 0; // (its gone)
+	if(has_table(virt, 1)){ // is there even a page table ?
+		pointer *entry = page_entry(virt);
+		old = *entry & PAGE_MASK;
+		*entry = 0; // (its gone)
 		resetpg(virt); // update the cache
 		if(old != 0){
 			flush_others(virt);
@@ -149,7 +171,7 @@ void paging_unmap(pointer virt){
 pointer paging_create_dir(void){
 	pointer page_directory = mm_phys_alloc();
 	pointer *page_directory_v = (pointer *)mm_valloc(PAGE_SIZE); // somewhere to write to it
-	u32 i;
+	size_t i;
 	if(page_directory == 0 || page_directory_v == NULL){
 		if(page_directory != 0) mm_phys_free(page_directory);
 		if(page_directory_v != NULL) mm_free((pointer)page_directory_v);
@@ -162,10 +184,11 @@ pointer paging_create_dir(void){
 		page_directory_v[i] = 0;
 	}
 	// The kernel's part is the same in all of them
-	for(; i < 1023; i++){
-		page_directory_v[i] = *page_table_address(i);
+	const pointer *ours = get_entry(0, LEVELS);
+	for(; i < ENTRIES; i++){
+		page_directory_v[i] = ours[i];
 	}
-	page_directory_v[1023] = page_directory | WRITABLE | PRESENT; // self-referenced (so we can edit all the page tables)
+	page_directory_v[TOP_INDEX(PAGE_TABLES)] = page_directory | WRITABLE | PRESENT; // self-referenced (so we can edit all the page tables)
 	mm_free((pointer)page_directory_v);
 	return page_directory;
 }
@@ -176,7 +199,9 @@ bool paging_map_range(pointer vaddress, pointer paddress , size_t size){
 		return false;
 	}
 	for(i = vaddress; i < (vaddress + size); i += PAGE_SIZE){
-		paging_map(i , paddress + (i - vaddress), USER_MODE | WRITABLE | PRESENT);
+		if(!paging_map(i , paddress + (i - vaddress), USER_MODE | WRITABLE | PRESENT)){
+			return false;
+		}
 	}
 	return true;
 }
@@ -191,8 +216,11 @@ bool paging_copy_range(pointer vto, pointer vfrom, size_t size){
 		if(page == 0){
 			return false;
 		}
-		paging_map(i, page, USER_MODE | WRITABLE | PRESENT);
+		bool mapped = paging_map(i, page, USER_MODE | WRITABLE | PRESENT);
 		mm_phys_free(page); // (the mapping keeps it now)
+		if(!mapped){
+			return false;
+		}
 	}
 	return true;
 }
@@ -206,7 +234,7 @@ void set_address_space(struct process_s * process){
 // Fill in a new page: with 0s, or a copy of another one. (It doesn't tell the other
 // processors about WINDOW: each of them flushes it before it uses it)
 static void fill_page(pointer page, const void *from){
-	pointer *entry = page_address(WINDOW / 0x400000, (WINDOW % 0x400000) / PAGE_SIZE);
+	pointer *entry = page_entry(WINDOW);
 	*entry = page | WRITABLE | PRESENT;
 	resetpg(WINDOW);
 	if(from == NULL){
@@ -226,13 +254,13 @@ static bool page_in(pointer addr, u32 error){
 	bool user = (addr >= system.u_virt_start && addr < system.u_virt_stop);
 	// (the kernel's are its heap, and what's known about physical memory)
 	bool kernel = !(error & PF_USER) && ((addr >= system.k_virt_start && addr < system.k_virt_stop) ||
-		(addr >= phys_ref && addr < PAGE_TABLES));
+		mm_phys_is_info(addr));
 	if(!user && !kernel){
 		return false;
 	}
 	addr &= PAGE_MASK;
 	pointer needs = PRESENT | ((error & PF_WRITE) ? WRITABLE : 0) | ((error & PF_USER) ? USER_MODE : 0);
-	pointer entry = get_entry(addr);
+	pointer entry = read_entry(addr);
 	if((entry & needs) == needs){
 		resetpg(addr); // another processor has just done it
 		return true;
@@ -248,9 +276,9 @@ static bool page_in(pointer addr, u32 error){
 	// filled in before it's mapped, as then other processors can use it.
 	// Reference counts start at 0, but the boot loader leaves things in memory)
 	fill_page(page, (entry & PRESENT) ? (const void *)addr : NULL);
-	paging_map(addr, page, (user ? USER_MODE : 0) | WRITABLE | PRESENT);
+	bool mapped = paging_map(addr, page, (user ? USER_MODE : 0) | WRITABLE | PRESENT);
 	mm_phys_free(page); // (the mapping keeps it now)
-	return true;
+	return mapped;
 }
 
 pointer paging_new_table(void){
@@ -269,22 +297,26 @@ void paging_free_table(pointer table){
 
 void paging_set_table(struct process_s *p, pointer virt, pointer table, bool empty){
 	assert(virt % SHARE_SIZE == 0);
-	u32 dir = virt / SHARE_SIZE;
 	lock_grab(&paging_lock);
 	set_address_space(p);
-	pointer old = *page_table_address(dir);
+	pointer *entry = get_entry(virt, 2);
+	pointer old = has_table(virt, 2) ? *entry : 0;
 	if((old & PRESENT) && empty){
-		for(u32 i = 0; i < 1024; i++){
-			if(*page_address(dir, i) & PRESENT){
+		for(u32 i = 0; i < ENTRIES; i++){
+			if(*page_entry(virt + i * PAGE_SIZE) & PRESENT){
 				paging_unmap(virt + i * PAGE_SIZE);
 			}
 		}
 	}
 	if(table != 0){
-		mm_phys_reference(table);
-		*page_table_address(dir) = table | USER_MODE | WRITABLE | PRESENT;
-	}else{
-		*page_table_address(dir) = 0;
+		if(touch_table(virt, 2, USER_MODE)){
+			mm_phys_reference(table);
+			*entry = table | USER_MODE | WRITABLE | PRESENT;
+		}else{
+			debug_printf("no memory to share\n");
+		}
+	}else if(old != 0){
+		*entry = 0;
 	}
 	write_cr3(read_cr3()); // (the old table's mapped too)
 	flush_others(FLUSH_ALL);
@@ -299,16 +331,7 @@ void paging_free_user(struct process_s *p){
 	lock_grab(&paging_lock);
 	pointer was = read_cr3();
 	write_cr3(p->page_directory);
-	for(u32 dir = 0; dir < KERNEL_TABLES; dir++){
-		pointer table = *page_table_address(dir);
-		if(!(table & PRESENT)) continue;
-		for(u32 i = 0; i < 1024; i++){
-			pointer page = *page_address(dir, i);
-			if(page & PRESENT) mm_phys_free(page & PAGE_MASK);
-		}
-		*page_table_address(dir) = 0;
-		mm_phys_free(table & PAGE_MASK);
-	}
+	free_entries(0, LEVELS, false);
 	write_cr3(was);
 	flush_others(FLUSH_ALL); // (one could be mapping something in it, once this is unlocked)
 	lock_release(&paging_lock);
@@ -318,17 +341,23 @@ void paging_free_dir(pointer page_directory){
 	mm_phys_free(page_directory);
 }
 
-size_t paging_user_size(struct process_s *p){
+// How many pages a level's table has for virt on (as in free_entries)
+static size_t count_pages(pointer virt, unsigned level){
 	size_t pages = 0;
+	size_t entries = (level == LEVELS) ? KERNEL_TABLES : ENTRIES;
+	for(size_t i = 0; i < entries; i++, virt += SPAN(level)){
+		if(*get_entry(virt, level) & PRESENT){
+			pages += (level > 1) ? count_pages(virt, level - 1) : 1;
+		}
+	}
+	return pages;
+}
+
+size_t paging_user_size(struct process_s *p){
 	lock_grab(&paging_lock);
 	pointer was = read_cr3();
 	write_cr3(p->page_directory);
-	for(u32 dir = 0; dir < KERNEL_TABLES; dir++){
-		if(!(*page_table_address(dir) & PRESENT)) continue;
-		for(u32 i = 0; i < 1024; i++){
-			pages += (*page_address(dir, i) & PRESENT) != 0;
-		}
-	}
+	size_t pages = count_pages(0, LEVELS);
 	write_cr3(was);
 	lock_release(&paging_lock);
 	return pages * PAGE_SIZE;
@@ -343,7 +372,7 @@ void pagefault_handler(arch_stack_t *stack){
 	lock_release(&paging_lock);
 	if(!done){ // a NULL pointer, or there's no memory left
 		lock_grab(&print_lock);
-		debug_printf("PF @ 0x%lx { 0x%x in %p }\n", cr2, stack->eip, (void *)(my_cpu ? running_thread() : NULL));
+		debug_printf("PF @ 0x%lx { 0x%lx in %p }\n", cr2, stack_pc(stack), (void *)(my_cpu ? running_thread() : NULL));
 		do_debug_printf(stack);
 		lock_release(&print_lock);
 		print_scheduling(); // (its locks come before print_lock)
@@ -359,7 +388,7 @@ pointer paging_grab(pointer addr, bool write){
 	pointer page = 0;
 	lock_grab(&paging_lock);
 	if(page_in(addr, PF_USER | (write ? PF_WRITE : 0))){
-		page = get_entry(addr) & PAGE_MASK;
+		page = read_entry(addr) & PAGE_MASK;
 		mm_phys_reference(page);
 	}
 	lock_release(&paging_lock);

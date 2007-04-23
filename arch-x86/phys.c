@@ -8,7 +8,8 @@
 #include "x86-all.h"
 
 // initldr made these (they're described there, in phys.c):
-static volatile pointer *volatile phys_stack; // the free pages. It ends on 4 meg
+static volatile pointer *volatile phys_stack; // the free pages
+static pointer stack_end; // (its bottom: there are none when it gets here)
 static u32 *phys_refcounter; // how many references there are to each page
 #define NOT_RAM 0x80000000 // (part of the count) it's a device's: it's never given out
 
@@ -19,6 +20,10 @@ static lock_t phys_lock;
 // Have the page fault first, if there's going to be one: these stay mapped
 static inline void touch(const volatile void *p){
 	(void)*(const volatile u8 *)p;
+}
+
+bool mm_phys_is_info(pointer addr){
+	return addr - (pointer)phys_refcounter < PHYS_REF_SIZE || stack_end - 1 - addr < PHYS_STACK_SIZE;
 }
 
 u32 mm_phys_reference(pointer page){
@@ -35,7 +40,7 @@ u32 mm_phys_refcount(pointer page){
 
 pointer mm_phys_alloc(void){
 	lock_grab(&phys_lock);
-	if((pointer)phys_stack % 0x400000 == 0){
+	if((pointer)phys_stack == stack_end){
 		lock_release(&phys_lock);
 		return 0; // No pages available
 	}
@@ -77,7 +82,7 @@ bool mm_phys_free(pointer page){
 }
 
 bool mm_phys_grab_range(pointer start, size_t size){
-	if(start % PAGE_SIZE != 0 || size == 0 || size - 1 > MAX_UNSIGNED - start){
+	if(start % PAGE_SIZE != 0 || size == 0 || start > MAX_PHYS || size - 1 > MAX_PHYS - start){
 		return false;
 	}
 	pointer first = start / PAGE_SIZE, last = (start + (size - 1)) / PAGE_SIZE;
@@ -95,7 +100,7 @@ bool mm_phys_grab_range(pointer start, size_t size){
 		}
 		// What's RAM is on the stack. The top one replaces it (this has looked at
 		// that one already)
-		for(volatile pointer *p = phys_stack; (pointer)p % 0x400000 != 0; p++){
+		for(volatile pointer *p = phys_stack; (pointer)p != stack_end; p++){
 			pointer page = *p / PAGE_SIZE;
 			if(page >= first && page <= last){
 				phys_refcounter[page] = 1;
@@ -112,6 +117,7 @@ bool mm_phys_grab_range(pointer start, size_t size){
 bool __attribute__((section("init"))) mm_phys_init(void){
 	lock_init(&phys_lock);
 	phys_stack = (pointer *)mb_info->phys_stack;
+	stack_end = (mb_info->phys_stack / PHYS_STACK_SIZE + 1) * PHYS_STACK_SIZE;
 	phys_refcounter = (u32 *)mb_info->phys_ref;
 	return true;
 }

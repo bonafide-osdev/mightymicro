@@ -35,8 +35,13 @@ static void load_gdt(u32 id){
 	cpu_vars[id].cpu = system.cpu[id];
 	cpu_vars[id].id = id;
 	memcpy(gdts[id], gdt, sizeof(gdts[id]));
+#ifdef ARCH_AMD64
+	pointer vars = (pointer)&cpu_vars[id]; // (that has a register of its own: see start.s)
+	__asm__ volatile("lgdt %0; wrmsr" : : "m"(gdtr), "c"(MSR_GS_BASE), "a"((u32)vars), "d"((u32)(vars >> 32)) : "memory");
+#else
 	gdt_set_base(&gdts[id][GDT_TLS], (pointer)&cpu_vars[id]);
 	__asm__ volatile("lgdt %0; movw %w1, %%gs" : : "m"(gdtr), "r"(GDT_TLS * sizeof(gdt_descriptor)) : "memory");
+#endif
 }
 
 static void __attribute__((noreturn)) smp_run(u32 id){
