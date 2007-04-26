@@ -2,6 +2,7 @@
 # is in arch-$(ARCH):
 # - linux: the kernel is an ordinary program
 # - x86 (svn r1038): it's started by initldr (since svn r1119)
+# - AMD64 (svn r1344): the same, and most of that is in arch-x86
 # (user/ is the system calls: there's nothing to run programs in on Linux)
 # (BITS=64 makes that a 64-bit one, to test what isn't for a machine with)
 # GPREFIX is the prefix of the compiler for that machine
@@ -56,14 +57,22 @@ task-test: $(TASK_TEST_OBJS)
 	$(Q)$(GPP) -m$(BITS) -no-pie -o $(@) $(TASK_TEST_OBJS) -lpthread
 
 else
-# ---- x86 ----
+# ---- x86, AMD64 ----
 C_CODE += lib/main.c $(addprefix arch-x86/, apic.c cmos.c cpuid.c debug.c fpu.c int.c ioapic.c main.c memfunc.c \
 	multiboot.c paging.c phys.c pic.c smp.c tasks.c tss.c) arch-$(ARCH)/regs.c \
 	$(addprefix user/, modules.c support.c syscalls.c)
 ASM_CODE = $(addprefix arch-$(ARCH)/, start.s interrupts.s thread_start.s)
 CFLAGS += -Iarch-x86/include
+ifeq ($(ARCH),AMD64)
+# (it's in the last 2 gig. Interrupts use the stack that's running, and the only thing that
+# uses the FPU and SSE is programs)
+CFLAGS += -mcmodel=kernel -mno-red-zone -mgeneral-regs-only
+LDFLAGS = --oformat elf64-x86-64 -z max-page-size=4096
+WORD = dq
+else
 LDFLAGS = --oformat elf32-i386
 WORD = dd
+endif
 CLEAN = kernel.bin kernel.elf kernel.elf.map ksyms.elf ksyms.elf.map ksyms.s ksyms.o
 
 all: kernel.bin

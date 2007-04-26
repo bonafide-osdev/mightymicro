@@ -8,6 +8,8 @@
 #include "bfos-arch-linux.h"
 #elif defined(ARCH_x86)
 #include "bfos-arch-x86.h"
+#elif defined(ARCH_AMD64)
+#include "bfos-arch-AMD64.h"
 #else
 #error "which machine is it for?"
 #endif

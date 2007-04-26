@@ -73,7 +73,7 @@ typedef struct process_s {
 	pointer page_directory; // where is my page directory ? (physical location)
 	thread_t *thread; // my threads
 	pointer vmc_page; // page which contains the virtual memory usage map
-	u32 shared[32]; // which page tables it shares with other processes (a bit for each)
+	u32 shared[64]; // which page tables it shares with other processes (a bit for each)
 	lock_t vmc_lock;
 	cap_table_t *caps;
 
