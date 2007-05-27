@@ -28,10 +28,30 @@ bool __attribute__((section("init"))) idt_init(void){
 
 static bool isapic = false;
 
+// PCI devices can share an IRQ, so theirs last until they've been dealt with. The
+// others are only there for a moment. The BIOS sets these registers to say which
+// are which, a bit for each (the pic uses them itself)
+#define ELCR_1 0x4D0
+#define ELCR_2 0x4D1
+#define NEVER_LEVEL 0x2107 // (the timer, keyboard, second pic, clock and FPU)
+static u16 level_irqs = 0;
+
+static void __attribute__((section("init"))) find_level_irqs(void){
+	u16 elcr = inportb(ELCR_1) | (inportb(ELCR_2) << 8);
+	if((elcr & NEVER_LEVEL) == 0){ // (or it doesn't have them)
+		level_irqs = elcr;
+	}
+}
+
+bool irq_is_level(u8 irq){
+	return irq < 16 && (level_irqs & (1 << irq)) != 0;
+}
+
 bool __attribute__((section("init"))) arch_int_init(void){
 	if(!idt_init()){
 		return false;
 	}
+	find_level_irqs();
 	// now we need to determine whether we have apic or just a regular pic
 	if(mb_info->apic){
 		// using apic (and ioapic)
@@ -100,11 +120,11 @@ static void irq_handler(u8 irq){
 		lock_queues();
 		thread_t *t = pick_thread(&irq_queue[irq]);
 		bool missed = (t == NULL);
-		if(missed){
+		if(missed || irq_is_level(irq)){
 			// It's off until something waits for it again, as a device can keep
 			// asking until it's dealt with. (The ioapic forgets those that come
-			// while it's off, but one's enough)
-			irq_missed[irq] = true;
+			// while it's off, unless they're the sort that last, but one's enough)
+			irq_missed[irq] = missed;
 			int_off(irq);
 		}
 		for(; t != NULL; t = pick_thread(&irq_queue[irq])){

@@ -30,13 +30,14 @@ bool __attribute__((section("init"))) ioapic_enable(void){
 	int i;
 	memcpy(irq_redirect, mb_info->irq_redirect, sizeof(irq_redirect));
 
-	// (to the boot processor, on the edge)
+	// (to the boot processor)
 	ioapic_route_t route;
 	route.lower.whole = 0;
 	route.dest.upper = system.cpu[0]->apic_id << 24;
 	route.lower.bitfield.mask = 1;
 	for(i = 0; i < 16; i++){ // now lets turn everything off (for now)
 		if(i != 0 && irq_redirect[i] == irq_redirect[0]) continue; // (the timer took its pin)
+		route.lower.bitfield.trigger = irq_is_level(i);
 		route.lower.bitfield.vector = 0x20 + i; // remap it to where the pic would send it normally
 		idt_enable_kernel_mode(0x20 + i);	
 		write_ioapic(0x11+(irq_redirect[i]*2), route.dest.upper);
