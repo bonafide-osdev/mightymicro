@@ -18,6 +18,10 @@
 void entry(void) __attribute__((noreturn));
 void smp_entry(void) __attribute__((noreturn));
 
+// (in screen.c, with OUT_SCREEN)
+bool screen_init(void);
+void screen_output(char c);
+
 // (in thread_start.s)
 void kernel_thread_entry(void);
 void user_thread_entry(void);

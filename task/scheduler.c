@@ -35,30 +35,32 @@ static thread_t * pick_runnable(void)
 	return thread;
 }
 
-// Run another thread. (The queues are locked)
-static void leave_to(thread_t * next)
+// Put the running thread on its queue. (The queues are locked, until there's been
+// a switch to another one, so nothing else can run it yet)
+static void queue_running(void)
 {
 	thread_t * me = running_thread();
 	if (me != my_cpu->idle)
 		primitive_add_thread(me, me->exit_queue);
 	if (me->exit_queue == &finished_queue)
 		collector_wake();
-	switch_to_thread(next);
-	// (we've been picked again. It can be another processor now)
 }
 
 // (The queues are locked)
 static void yield_locked(void)
 {
-	thread_t * me = running_thread();
+	// This is before picking the next one, so if the running thread has the
+	// highest priority, it carries on
+	queue_running();
 	thread_t * next = pick_runnable();
-	if (!next && me->exit_queue != me->affinity) {
+	if (!next) {
 		// Out of threads to run.
 		next = my_cpu->idle;
 		if (!next) arch_no_threads();
 	}
-	if (next)
-		leave_to(next);
+	if (next != running_thread())
+		switch_to_thread(next);
+	// (we've been picked again. It can be another processor now)
 	finish_context_switch();
 }
 
@@ -73,7 +75,8 @@ void yield_to(thread_t * thread)
 	lock_queues();
 	assert(thread != NULL && thread != running_thread());
 	assert(thread->entry.queue == NULL && thread->entry.parent == NULL); // (it's on one)
-	leave_to(thread);
+	queue_running();
+	switch_to_thread(thread);
 	finish_context_switch();
 }
 

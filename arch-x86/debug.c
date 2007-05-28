@@ -4,7 +4,7 @@
 // this code is covered by the BGL (BFOS Global License)
 
 #include "bfos-all.h"
-#include "x86-paging.h"
+#include "x86-all.h"
 
 #define SERIAL_PORT 0x3F8 // COM1 (initldr set it up)
 
@@ -25,6 +25,9 @@ void debug_char(char c){
 	outportb(0xe9, c);
 	serial_out(c);
 	if(c == '\n') serial_out('\r');
+#ifdef OUT_SCREEN
+	screen_output(c);
+#endif
 }
 
 // The kernel's functions, in order of address (made by ksyms.awk)

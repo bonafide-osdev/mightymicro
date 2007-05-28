@@ -8,6 +8,11 @@
 
 bool arch_task_init(void){
 	tss_init();
+#ifdef OUT_SCREEN
+	if(!screen_init()){
+		debug_printf("the debug output can't have the screen\n");
+	}
+#endif
 	if(!arch_int_init_mm() || !fpu_init()) return false;
 	smp_wait();
 	return true;

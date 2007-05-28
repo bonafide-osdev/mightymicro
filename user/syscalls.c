@@ -97,6 +97,9 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			return true;
 		case 32: // get_thread_data ( )
 			return running_thread()->data;
+		case 33: // debug_char ( c )
+			debug_char((char)a);
+			return true;
 		default:
 			debug_printf("DIDNT understand system call %lu\n", id);
 			return false;
