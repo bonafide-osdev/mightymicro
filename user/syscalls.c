@@ -18,9 +18,7 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 0: // balloc ( size )
 			return vus_alloc(a);
 		case 1: // bunalloc ( address , size )
-			if(!check_addr(a, b)) return false;
-			vus_free(a, b);
-			return true;
+			return check_addr(a, b) && vus_free(a, b);
 		case 2: // palloc ( address , size )
 			return phys_grab_range(a, b);
 		case 3: // virt_copy ( src , dest , size )

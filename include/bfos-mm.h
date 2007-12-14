@@ -20,7 +20,7 @@ struct process_s;
 pointer vus_alloc(size_t size); // 0 if there's no room for it
 bool vus_falloc(pointer start, size_t size); // at start: false if it's in use
 bool vus_falloc_for(struct process_s *p, pointer start, size_t size); // another process's
-void vus_free(pointer address, size_t size); // (not what's shared)
+bool vus_free(pointer address, size_t size); // (not what's shared, and it all has to be in use)
 // SHARE_SIZE bytes that two processes (or one, twice) will share, at the same
 // address in both. 0 if there's nowhere that neither uses. Then each stops using it
 pointer vus_alloc_shared(struct process_s *a, struct process_s *b);

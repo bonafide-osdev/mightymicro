@@ -78,17 +78,23 @@ bool vus_falloc_for(process_t *p, pointer start, size_t size){
 	return unused;
 }
 
-void vus_free(pointer address, size_t size){
+bool vus_free(pointer address, size_t size){
 	size_t page, count;
 	if(running_thread() == NULL || !find_pages(address, size, &page, &count)){
-		return;
+		return false;
 	}
 	process_t *p = running_proc();
 	lock_grab(&p->vmc_lock);
 	for(size_t table = address / SHARE_SIZE; table <= (address + size - 1) / SHARE_SIZE; table++){
 		if(is_shared(p, table)){ // (the other process still has these pages)
 			lock_release(&p->vmc_lock);
-			return;
+			return false;
+		}
+	}
+	for(size_t i = page; i < page + count; i++){
+		if(!page_used(p, i)){
+			lock_release(&p->vmc_lock);
+			return false;
 		}
 	}
 	for(size_t i = page; i < page + count; i++){
@@ -96,6 +102,7 @@ void vus_free(pointer address, size_t size){
 	}
 	set_pages(p, page, count, false);
 	lock_release(&p->vmc_lock);
+	return true;
 }
 
 #define SHARE_PAGES (SHARE_SIZE / PAGE_SIZE)

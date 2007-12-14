@@ -48,7 +48,8 @@ typedef struct thread_s {
 		
 	// Thread information
 	bool empty;
-	bool paused;
+	bool paused; // it isn't to be run (the queues' lock is for these)
+	bool parked; // and it's on paused_queue
 	struct process_s * process; // what process i belong to
 	pointer stack; // its stack in the kernel
 	pointer data; // whatever the program wants to know about this thread
@@ -122,6 +123,11 @@ __C void sleep_until(time_t time);
 __C void primitive_add_thread(thread_t * thread, queue_t * to);
 
 __C void sched_tick(void);
+
+// Stop a thread from being run, or let it run again. (One that's running on another
+// processor stops at that processor's next tick)
+__C void scheduler_pause(thread_t * thread);
+__C void scheduler_resume(thread_t * thread);
 
 // Do the stuff that a thread should do as soon as it gets control
 // (unlocking the queues, for example). Meant for use in yield(),

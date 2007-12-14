@@ -23,12 +23,32 @@
 
 queue_t finished_queue = {0};
 
+// Paused threads that would be running otherwise. (One that's waiting for something
+// stays on that queue, and only comes here once it has got it)
+static queue_t paused_queue = {0};
+
+// (The queues are locked)
+static void park(thread_t * thread)
+{
+	thread->parked = true;
+	primitive_add_thread(thread, &paused_queue);
+}
+
+// The next thread from a queue that isn't paused, or NULL. (The queues are locked)
+static thread_t * pick_unpaused(queue_t * queue)
+{
+	thread_t * thread;
+	while ((thread = pick_thread(queue)) != NULL && thread->paused)
+		park(thread);
+	return thread;
+}
+
 // The next thread to run on this processor, or NULL. (The queues are locked)
 static thread_t * pick_runnable(void)
 {
-	thread_t * thread = pick_thread(&my_cpu->runnable_queue);
+	thread_t * thread = pick_unpaused(&my_cpu->runnable_queue);
 	for (size_t i = 1; !thread && i < system.cpu_c; i++) {
-		thread = pick_thread(&system.cpu[(my_cpu_id + i) % system.cpu_c]->runnable_queue);
+		thread = pick_unpaused(&system.cpu[(my_cpu_id + i) % system.cpu_c]->runnable_queue);
 		if (thread)
 			thread->affinity = &my_cpu->runnable_queue; // (it's ours now)
 	}
@@ -75,6 +95,11 @@ void yield_to(thread_t * thread)
 	lock_queues();
 	assert(thread != NULL && thread != running_thread());
 	assert(thread->entry.queue == NULL && thread->entry.parent == NULL); // (it's on one)
+	if (thread->paused) {
+		park(thread);
+		yield_locked();
+		return;
+	}
 	queue_running();
 	switch_to_thread(thread);
 	finish_context_switch();
@@ -119,4 +144,26 @@ void reschedule_thread(thread_t * thread)
 void reschedule_thread_with_priority(thread_t * thread, u32 priority)
 {
 	add_thread_with_priority(thread, thread->affinity, priority);
+}
+
+void scheduler_pause(thread_t * thread)
+{
+	lock_queues();
+	thread->paused = true;
+	if (thread == running_thread())
+		yield_locked(); // (until it's resumed)
+	else
+		unlock_queues();
+}
+
+void scheduler_resume(thread_t * thread)
+{
+	lock_queues();
+	thread->paused = false;
+	if (thread->parked) {
+		thread->parked = false;
+		unqueue_thread(thread);
+		reschedule_thread(thread);
+	}
+	unlock_queues();
 }
