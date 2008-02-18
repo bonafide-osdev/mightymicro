@@ -20,6 +20,7 @@ ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]){
 		ico->waiting[i] = 0;
 		ico->proc[i] = proc[i];
 		ico->cap[i] = caps[i];
+		ico->told[i] = false;
 	}
 	return ico;
 }
@@ -175,6 +176,12 @@ bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_
 	return ret;
 }
 
+// Is there something to receive at this end ? The last thing is that the other's gone,
+// which whoever waits for any message is told once
+static bool has_news(const ipc_cap_object_t *ico, int me){
+	return ico->mesgs[me] != NULL || (ico->proc[!me] == NULL && !ico->told[me]);
+}
+
 // The first of our caps that has something to receive, or 0
 static cap_id ipc_find_data(void){
 	process_t *p = running_proc();
@@ -182,7 +189,7 @@ static cap_id ipc_find_data(void){
 	lock_grab(&p->caps->l);
 	for(u32 i = 0; i < p->caps->size && found.id == 0; i++){
 		cap_t *c = &p->caps->table[i];
-		if(c->kernel.type == ipc_cap_t && c->info.ico->mesgs[ipc_object_end(c->info.ico, p, c->id)] != NULL){
+		if(c->kernel.type == ipc_cap_t && has_news(c->info.ico, ipc_object_end(c->info.ico, p, c->id))){
 			found = c->id;
 		}
 	}
@@ -221,6 +228,9 @@ static size_t receive(cap_id *c, pointer message, size_t size, cap_id *transfer,
 				ico->waiting[me] -= mesg_size(im->len, im->clen);
 				finished = im;
 			}
+		}else if(c->id == 0 && has_news(ico, me)){ // it's from this cap, but there's no message
+			ico->told[me] = true;
+			found = true;
 		}
 		lock_release(&ico->lock);
 	}

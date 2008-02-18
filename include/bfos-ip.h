@@ -22,6 +22,7 @@ typedef struct ipc_cap_object_s {
 	size_t waiting[2]; // how much memory each queue uses
 	struct process_s *proc[2]; // which 2 processes use this object
 	cap_id cap[2]; // what the capid's are in each process
+	bool told[2]; // has it been told that the other end's gone ?
 	lock_t lock; // (grab an end's cap table first, so that it isn't freed meanwhile)
 } ipc_cap_object_t;
 

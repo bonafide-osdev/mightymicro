@@ -236,7 +236,13 @@ bool cap_create_us(cap_id cap, pointer caps, enum cap_type type, size_t size){
 	}
 	process_t *me = running_proc();
 	lock_caps(me);
-	process_t *proc[2] = { me, get_other_process(me, cap) };
+	process_t *proc[2] = { me, NULL };
+	if(cap.id != 0){
+		proc[1] = get_other_process(me, cap);
+	}else{ // both ends are for us
+		proc[1] = me;
+		process_grab(me);
+	}
 	unlock_caps(me);
 	if(proc[1] == NULL){
 		return false;
