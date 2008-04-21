@@ -9,6 +9,8 @@ global smp_start
 
 ; The start of the BSS
 extern edata
+; and of what can be written to
+extern sdata
 ; One byte after the end of the BSS
 extern end
 
@@ -26,6 +28,7 @@ initldr_header:
 dd 0x141110D7
 dd initldr_header
 dd initldr_header
+dd sdata
 dd edata
 dd end
 dd start

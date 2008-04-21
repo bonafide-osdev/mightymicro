@@ -39,6 +39,10 @@ SECTIONS {
 		*(.ksyms.strings)
 	}
 
+	/* (initldr maps everything before this read-only) */
+	. = ALIGN(0x1000);
+	sdata = .;
+
 	.data :	{
 		*(.data)
 		*(.data.*)
