@@ -31,7 +31,7 @@ typedef struct ipc_cap_object_s {
 typedef struct ipmm_cap_object_s {
 	pointer block; // where it is (in both processes)
 	size_t block_size;
-	pointer table; // the page table that both use for it
+	mem_region *region; // (it's in both of their address spaces)
 	struct process_s *proc[2]; // which 2 processes use this object
 	cap_id cap[2]; // what the capid's are in each process
 	lock_t lock;

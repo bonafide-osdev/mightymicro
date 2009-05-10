@@ -7,7 +7,7 @@
 // initldr maps is in the last 2 gig too, or see its arch-AMD64.h)
 #define KERNEL_START 0xFFFF800000000000 // what's from here on is the kernel's, in every process
 #define USER_STOP 0x100000000 // (there's a bit for each page of it: see mm/user.c)
-#define WINDOW 0xFFFFC00000000000 // a page for paging.c to use
+#define WINDOW 0xFFFFC00000000000 // two pages for paging.c to use
 #define HEAP_START (WINDOW + 0x400000)
 #define HEAP_STOP (WINDOW + 0x40000000)
 #define PAGE_TABLES 0xFFFF800000000000 // where all the page tables are

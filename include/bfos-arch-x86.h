@@ -6,7 +6,7 @@
 // How the kernel uses its addresses (initldr maps it, and what's after it)
 #define KERNEL_START 0xF8000000 // what's from here on is the kernel's, in every process
 #define USER_STOP KERNEL_START
-#define WINDOW KERNEL_START // a page for paging.c to use
+#define WINDOW KERNEL_START // two pages for paging.c to use
 #define HEAP_START 0xF8400000
 #define HEAP_STOP 0xFE000000 // (the kernel is there, then what initldr mapped)
 #define PAGE_TABLES 0xFFC00000 // where all the page tables are (the page directory is the last one)

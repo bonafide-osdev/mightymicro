@@ -22,7 +22,7 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 2: // palloc ( address , size )
 			return phys_grab_range(a, b);
 		case 3: // virt_copy ( src , dest , size )
-			return check_addr(a, c) && check_addr(b, c) && paging_copy_range(b, a, c);
+			return check_addr(a, c) && check_addr(b, c) && virt_copy(b, a, c);
 		case 4: // get_module_name ( index , name , name_length , module_size )
 			return check_addr(b, c) && check_addr(d, sizeof(size_t)) && module_details(a, b, c, d);
 		case 5: // map_module ( index , address , size )

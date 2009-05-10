@@ -78,36 +78,31 @@ __C void paging_unmap(pointer addr);
 
 __C pointer paging_phys_addr(pointer vaddr);
 
-// (for system calls)
-// The page that's at a user address (it's given one if it hasn't been used yet),
-// with another reference to it: mm_phys_free it. If it's to be written to, it's one
-// that isn't shared with who can't see that. 0 if there's no memory
-__C pointer paging_grab(pointer vaddr, bool write);
-__C bool mm_phys_free(pointer page);
-// Get these pages, with a reference to each. false if something has one of them
+// Physical memory. (These are 0 or false if there's no room, or something else has it)
+__C pointer mm_phys_alloc(void); // a page, with one reference
+__C u32 mm_phys_reference(pointer page); // add another
+__C bool mm_phys_free(pointer page); // remove one: was it the last ?
+// Get these pages, with a reference to each
 __C bool mm_phys_grab_range(pointer start, size_t size);
-// Map physical memory for the running process
-__C bool paging_map_range(pointer vaddress, pointer paddress, size_t size);
-// Map the pages at vfrom at vto too
-__C bool paging_copy_range(pointer vto, pointer vfrom, size_t size);
 
-// Make a new address space, for a process: 0 if there's no memory
-__C pointer paging_create_dir(void);
-// A page table that processes can share, with nothing in it (0: there's no room).
-// Free it when no process uses it
-__C pointer paging_new_table(void);
-__C void paging_free_table(pointer table);
-// Have a process use table for the SHARE_SIZE bytes at virt, in place of what it
-// has (0: don't use one). empty: first unmap what's in the one it has
-struct process_s;
-__C void paging_set_table(struct process_s *p, pointer virt, pointer table, bool empty);
-
-// How much of a process's memory has pages (what it shares counts too)
-__C size_t paging_user_size(struct process_s *p);
-
-// Free all of a process's memory (which nothing uses), and then its page directory
-__C void paging_free_user(struct process_s *p);
-__C void paging_free_dir(pointer page_directory);
+// What regions (see bfos-regions.h) are made with:
+// A page of the kernel's, with 0s in it, and where that is. mm_free it (0: there's no memory)
+__C pointer paging_new_page(pointer *phys);
+// Fill in a page: with 0s, or a copy of another one
+__C void paging_fill(pointer page, const pointer *from);
+// Put the kernel's part in an address space's top table
+__C void paging_add_kernel(pointer *table, pointer phys);
+// What's at a program's address (or FLUSH_ALL) has changed: no processor remembers what
+// it was, after this
+#define FLUSH_ALL 0 // (nothing's ever there)
+__C void paging_flush(pointer virt);
+// What the processor's tables have for a region's table, and for a page
+static inline pointer arch_region_table(pointer phys){
+	return phys | USER_MODE | WRITABLE | PRESENT;
+}
+static inline pointer arch_region_page(pointer phys, bool writable){
+	return phys | USER_MODE | (writable ? WRITABLE : 0) | PRESENT;
+}
 
 struct process_s;
 struct thread_s;

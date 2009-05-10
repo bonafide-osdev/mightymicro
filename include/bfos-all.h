@@ -20,6 +20,8 @@
 
 #include "bfos-mm.h"
 
+#include "bfos-regions.h"
+
 #include "bfos-cap.h"
 
 #include "bfos-int.h"
