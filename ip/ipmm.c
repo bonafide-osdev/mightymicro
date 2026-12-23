@@ -10,7 +10,7 @@ bool ipmm_init(void){
 }
 
 // The memory is SHARE_SIZE bytes, whatever size it has to be, as the processes share
-// a page table: so what either of them puts there, the other one has
+// a region: so what either of them puts there, the other one has
 ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], process_t *proc[2], size_t size){
 	if(size == 0 || size > SHARE_SIZE){
 		return NULL;
@@ -19,25 +19,35 @@ ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], process_t *proc[2], size_t
 	if(imo == NULL){
 		return NULL;
 	}
-	imo->table = paging_new_table();
-	if(imo->table == 0){
+	imo->region = region_create_shared();
+	if(imo->region == NULL){
 		mm_free((pointer)imo);
 		return NULL;
 	}
 	imo->block = vus_alloc_shared(proc[0], proc[1]);
 	if(imo->block == 0){
-		paging_free_table(imo->table);
+		region_release(imo->region);
 		mm_free((pointer)imo);
 		return NULL;
 	}
 	imo->block_size = SHARE_SIZE;
 	lock_init(&imo->lock);
+	bool ok = true;
 	for(int i = 0; i < 2; i++){
 		imo->proc[i] = proc[i];
 		imo->cap[i] = caps[i];
 		if(i == 0 || proc[1] != proc[0]){
-			paging_set_table(proc[i], imo->block, imo->table, true);
+			ok = region_share(proc[i]->address_space, imo->block, imo->region) && ok;
 		}
+	}
+	if(!ok){
+		for(int i = 0; i < 2; i++){
+			region_share(proc[i]->address_space, imo->block, NULL);
+			vus_free_shared(proc[i], imo->block);
+		}
+		region_release(imo->region);
+		mm_free((pointer)imo);
+		return NULL;
 	}
 	return imo;
 }
@@ -48,12 +58,12 @@ void ipmm_object_close(ipmm_cap_object_t *imo, process_t *p, cap_id cap){
 	process_t *other = imo->proc[!side];
 	imo->proc[side] = NULL;
 	if(other != p){
-		paging_set_table(p, imo->block, 0, other == NULL);
+		region_share(p->address_space, imo->block, NULL);
 		vus_free_shared(p, imo->block);
 	}
 	lock_release(&imo->lock);
 	if(other == NULL){
-		paging_free_table(imo->table);
+		region_release(imo->region);
 		mm_free((pointer)imo);
 	}
 }

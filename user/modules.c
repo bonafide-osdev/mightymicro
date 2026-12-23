@@ -30,7 +30,9 @@ bool module_map(pointer index, pointer vaddr, size_t size){
 		size = mod->end - mod->start;
 	}
 	for(pointer i = 0; i < size; i += PAGE_SIZE){ // (modules start on a page)
-		paging_map(vaddr + i, mod->start + i, USER_MODE | PRESENT);
+		if(!region_map(running_proc()->address_space, vaddr + i, mod->start + i, MR_COW)){
+			return false;
+		}
 	}
 	return true;
 }

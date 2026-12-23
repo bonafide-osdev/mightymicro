@@ -48,8 +48,5 @@ bool paging_init(void);
 size_t paging_free_info(void);
 // update the access to a given page
 void paging_set_flags(pointer virt, u16 mode);
-// maps a length of physical memory to a length of virtual memory
-// does it as USER_MODE | WRITABLE | PRESENT , possibly dangerous
-bool paging_map_range(pointer vaddress, pointer paddress , size_t size);
 // interrupt 14
 void pagefault_handler(arch_stack_t *stack);

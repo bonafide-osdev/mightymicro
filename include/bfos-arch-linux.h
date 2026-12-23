@@ -4,8 +4,16 @@
 // this code is covered by the BGL (BFOS Global License)
 
 #define PAGE_SIZE 4096
-#define SHARE_SIZE 0x400000 // what one page table maps, which is what processes can share
+#define SHARE_SIZE (PAGE_SIZE * (PAGE_SIZE / sizeof(pointer))) // what one region of pages is for, which is what processes can share
 #define PAGE_MASK (~(pointer)(PAGE_SIZE - 1))
+// (like x86 and AMD64's page tables)
+#ifdef __LP64__
+#define LEVELS 4
+#define LEVEL_BITS 9
+#else
+#define LEVELS 2
+#define LEVEL_BITS 10
+#endif
 #define WRITABLE 1
 #define PRESENT 2
 
@@ -41,23 +49,29 @@ __C void paging_unmap(pointer addr);
 
 __C pointer paging_phys_addr(pointer vaddr);
 
-// Make a new address space, for a process: 0 if there's no memory
-__C pointer paging_create_dir(void);
-// A page table that processes can share, with nothing in it (0: there's no room).
-// Free it when no process uses it
-__C pointer paging_new_table(void);
-__C void paging_free_table(pointer table);
-// Have a process use table for the SHARE_SIZE bytes at virt, in place of what it
-// has (0: don't use one). empty: first unmap what's in the one it has
-struct process_s;
-__C void paging_set_table(struct process_s *p, pointer virt, pointer table, bool empty);
+// "Physical" memory is the heap's
+__C pointer mm_phys_alloc(void); // a page, with one reference (0: there's no room)
+__C u32 mm_phys_reference(pointer page); // add another
+__C bool mm_phys_free(pointer page); // remove one: was it the last ?
 
-// How much of a process's memory has pages (what it shares counts too)
-__C size_t paging_user_size(struct process_s *p);
-
-// Free all of a process's memory (which nothing uses), and then its page directory
-__C void paging_free_user(struct process_s *p);
-__C void paging_free_dir(pointer page_directory);
+// What regions (see bfos-regions.h) are made with:
+// A page of the kernel's, with 0s in it, and where that is. mm_free it (0: there's no memory)
+__C pointer paging_new_page(pointer *phys);
+// Fill in a page: with 0s, or a copy of another one
+__C void paging_fill(pointer page, const pointer *from);
+// Put the kernel's part in an address space's top table
+__C void paging_add_kernel(pointer *table, pointer phys);
+// What's at a program's address (or FLUSH_ALL) has changed: no processor remembers what
+// it was, after this
+#define FLUSH_ALL 0 // (nothing's ever there)
+__C void paging_flush(pointer virt);
+// (nothing uses these tables, but the tests look at them)
+static inline pointer arch_region_table(pointer phys){
+	return phys | PRESENT;
+}
+static inline pointer arch_region_page(pointer phys, bool writable){
+	return phys | (writable ? WRITABLE : 0) | PRESENT;
+}
 
 struct process_s;
 struct thread_s;

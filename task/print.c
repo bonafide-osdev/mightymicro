@@ -20,7 +20,7 @@ void print_process(process_t *process){
 void print_processes(void){
 	lock_grab(&system.process_l);
 	for(process_t *p = system.process; p != NULL; p = p->next){
-		size_t used = vus_used(p), there = paging_user_size(p);
+		size_t used = vus_used(p), there = region_used(p->address_space);
 		lock_grab(&print_lock);
 		printf("%zu KB of memory, %zu KB of it used: ", used / 1024, there / 1024);
 		print_process(p);

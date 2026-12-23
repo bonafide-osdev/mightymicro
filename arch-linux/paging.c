@@ -16,39 +16,64 @@ void paging_unmap(pointer addr){
 	(void)addr;
 }
 
-pointer paging_create_dir(void){
-	return 1; // (that one)
-}
-
 pointer paging_phys_addr(pointer vaddr){
 	return vaddr;
 }
 
-// (there's nobody to share it with)
-pointer paging_new_table(void){
-	return 0;
+// How many references there are to each page (what's told apart is only where they are)
+#define PAGES 1024
+static struct { pointer page; u32 count; } pages[PAGES];
+
+// (page 0: the first that isn't used)
+static size_t find(pointer page){
+	size_t i = 0;
+	while(i < PAGES && ((page == 0) ? pages[i].count != 0 : (pages[i].count == 0 || pages[i].page != page))) i++;
+	return i;
 }
 
-void paging_free_table(pointer table){
+u32 mm_phys_reference(pointer page){
+	size_t i = find(page);
+	if(i == PAGES){
+		i = find(0);
+		assert(i < PAGES);
+		pages[i].page = page;
+	}
+	return ++pages[i].count;
+}
+
+pointer mm_phys_alloc(void){
+	pointer page = mm_valloc(PAGE_SIZE);
+	if(page != 0) mm_phys_reference(page);
+	return page;
+}
+
+bool mm_phys_free(pointer page){
+	size_t i = find(page);
+	assert(i < PAGES);
+	if(--pages[i].count > 0) return false;
+	mm_free(page);
+	return true;
+}
+
+pointer paging_new_page(pointer *phys){
+	*phys = mm_valloc(PAGE_SIZE);
+	if(*phys != 0) memset((void *)*phys, 0, PAGE_SIZE);
+	return *phys;
+}
+
+void paging_fill(pointer page, const pointer *from){
+	if(from == NULL){
+		memset((void *)page, 0, PAGE_SIZE);
+	}else{
+		memcpy((void *)page, (void *)*from, PAGE_SIZE);
+	}
+}
+
+void paging_add_kernel(pointer *table, pointer phys){
 	(void)table;
+	(void)phys;
 }
 
-void paging_set_table(struct process_s *p, pointer virt, pointer table, bool empty){
-	(void)p;
+void paging_flush(pointer virt){
 	(void)virt;
-	(void)table;
-	(void)empty;
-}
-
-size_t paging_user_size(struct process_s *p){
-	(void)p;
-	return 0;
-}
-
-void paging_free_user(struct process_s *p){
-	(void)p;
-}
-
-void paging_free_dir(pointer page_directory){
-	(void)page_directory;
 }

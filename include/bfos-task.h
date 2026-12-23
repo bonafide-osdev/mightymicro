@@ -71,7 +71,7 @@ typedef struct process_s {
 	struct process_s * next_unused; // (for the collector)
 
 	enum proc_priority priority; // my priority
-	pointer page_directory; // where is my page directory ? (physical location)
+	mem_region *address_space; // my address space
 	thread_t *thread; // my threads
 	pointer vmc_page; // page which contains the virtual memory usage map
 	u32 shared[64]; // which page tables it shares with other processes (a bit for each)

@@ -11,6 +11,7 @@ C_CODE = main.c system.c \
 	cap/main.c \
 	ip/ipc.c ip/ipmm.c ip/main.c \
 	mm/main.c mm/user.c mm/virt.c \
+	regions/main.c \
 	task/main.c task/print.c task/process.c task/queue.c task/scheduler.c task/sleep.c \
 	task/thread.c task/loader.c task/collector.c
 
@@ -22,10 +23,11 @@ ifeq ($(ARCH),linux)
 # ---- Linux ----
 C_CODE += arch-linux/main.c arch-linux/paging.c
 # Tests, each a program of its own
-TEST_CODE = mm/test.cc task/test.cc
-MM_TEST_OBJS = mm/main.o mm/virt.o arch-linux/paging.o mm/test.o
+TEST_CODE = mm/test.cc regions/test.cc task/test.cc
+MM_TEST_OBJS = mm/main.o mm/virt.o regions/main.o arch-linux/paging.o mm/test.o
+REGION_TEST_OBJS = mm/main.o mm/virt.o regions/main.o arch-linux/paging.o regions/test.o
 TASK_TEST_OBJS = task/queue.o task/test.o
-PROGRAMS = mm-linux mm-test task-test
+PROGRAMS = mm-linux mm-test region-test task-test
 CLEAN = $(PROGRAMS) $(TEST_CODE:.cc=.o) $(TEST_CODE:.cc=.deps)
 
 all: $(PROGRAMS)
@@ -51,6 +53,10 @@ mm-linux: $(ALL_OBJS)
 mm-test: $(MM_TEST_OBJS)
 	@echo Linking $(@)...
 	$(Q)$(GPP) -m$(BITS) -no-pie -o $(@) $(MM_TEST_OBJS) -lpthread
+
+region-test: $(REGION_TEST_OBJS)
+	@echo Linking $(@)...
+	$(Q)$(GPP) -m$(BITS) -no-pie -o $(@) $(REGION_TEST_OBJS) -lpthread
 
 task-test: $(TASK_TEST_OBJS)
 	@echo Linking $(@)...

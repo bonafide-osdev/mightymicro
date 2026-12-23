@@ -40,16 +40,32 @@ bool process_map(cap_id cap, pointer start, pointer lstart, size_t size){
 	bool ok = true;
 	vus_falloc_for(to, start, size);
 	for(pointer i = 0; i < size && ok; i += PAGE_SIZE){
-		pointer page = paging_grab(lstart + i, false); // (another thread could free it)
+		pointer page = region_grab(running_proc()->address_space, lstart + i, false); // (another thread could free it)
 		ok = (page != 0);
 		if(ok){
-			set_address_space(to);
-			paging_map(start + i, page, USER_MODE | PRESENT);
-			set_address_space(running_proc());
+			ok = region_map(to->address_space, start + i, page, MR_COW);
 			mm_phys_free(page);
 		}
 	}
 	process_unuse(to);
+	return ok;
+}
+
+// Have the pages at vfrom at vto too
+bool virt_copy(pointer vto, pointer vfrom, size_t size){
+	if(vto % PAGE_SIZE != 0 || vfrom % PAGE_SIZE != 0){
+		return false;
+	}
+	mem_region *as = running_proc()->address_space;
+	bool ok = true;
+	for(pointer i = 0; i < size && ok; i += PAGE_SIZE){
+		pointer page = region_grab(as, vfrom + i, true);
+		ok = (page != 0);
+		if(ok){
+			ok = region_map(as, vto + i, page, MR_WRITE);
+			mm_phys_free(page);
+		}
+	}
 	return ok;
 }
 
@@ -72,9 +88,14 @@ pointer phys_grab_range(pointer start, size_t size){
 		vus_free(address, size);
 		return 0;
 	}
-	paging_map_range(address, start, size);
+	bool ok = true;
 	for(size_t i = 0; i < size; i += PAGE_SIZE){
-		mm_phys_free(start + i); // (the mapping keeps it now)
+		ok = ok && region_map(running_proc()->address_space, address + i, start + i, MR_WRITE);
+		mm_phys_free(start + i); // (the region keeps it now)
+	}
+	if(!ok){
+		vus_free(address, size);
+		return 0;
 	}
 	return address;
 }

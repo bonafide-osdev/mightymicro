@@ -21,8 +21,8 @@ process_t *process_create(const char *description){
 	size_t map_size = (system.u_virt_stop - system.u_virt_start) / PAGE_SIZE / 8; // (a bit for each page)
 	p->vmc_page = mm_valloc(map_size); // setup a virtual memory map
 	p->caps = cap_create_table();
-	p->page_directory = (p->vmc_page == 0 || p->caps == NULL) ? 0 : paging_create_dir();
-	if(p->page_directory == 0){
+	p->address_space = (p->vmc_page == 0 || p->caps == NULL) ? NULL : region_create_address_space();
+	if(p->address_space == NULL){
 		if(p->vmc_page != 0) mm_free(p->vmc_page);
 		if(p->caps != NULL){
 			mm_free((pointer)p->caps->table);
@@ -75,12 +75,11 @@ void process_end(process_t *p){
 	p->dead = true;
 	lock_release(&system.process_l);
 	cap_delete_all(p); // (whatever was talking to it finds out)
-	paging_free_user(p);
+	region_empty(p->address_space);
 }
 
 void process_destroy(process_t *p){
-	paging_free_user(p); // (another process can have mapped something since it ended)
-	paging_free_dir(p->page_directory);
+	region_free_address_space(p->address_space); // (another process can have mapped something since it ended)
 	lock_grab(&system.process_l);
 	if(p->next) p->next->prev = p->prev;
 	if(p->prev){
