@@ -98,6 +98,8 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 33: // debug_char ( c )
 			debug_char((char)a);
 			return true;
+		case 34: // net_connect ( )
+			return 0; // (only NPM can use other machines: 35 to 37 are for that too)
 		default:
 			debug_printf("DIDNT understand system call %lu\n", id);
 			return false;
