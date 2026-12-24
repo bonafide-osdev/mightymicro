@@ -119,3 +119,15 @@ int printf(const char *format, ...){
 	lock_release(&print_lock);
 	return i;
 }
+
+// (What's printed can be mixed up with another processor's, as print_lock could be the one)
+void lock_stuck(lock_t *l){
+	static char text[100];
+	sprintf(text, "\nSTUCK: processor %u, for the lock @ %p that %u has\n", (unsigned)my_cpu_id, (void *)l, (unsigned)l->holder);
+	for(size_t i = 0; text[i] != 0; i++){
+		debug_char(text[i]);
+	}
+	if(l != &print_lock){
+		debug_backtrace(0);
+	}
+}

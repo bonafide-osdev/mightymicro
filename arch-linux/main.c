@@ -143,3 +143,7 @@ void halt(void){
 	debug_printf("Halt\n");
 	exit(1);
 }
+
+void lock_stuck(lock_t *l){
+	debug_printf("STUCK: for the lock @ %p that %u has\n", (void *)l, (unsigned)l->holder);
+}

@@ -11,7 +11,8 @@ extern int tries, successes, failures;
 #define define_system \
 	system_t system; \
 	__thread cpu_t * my_cpu; \
-	__thread atomic_t my_cpu_id;
+	__thread atomic_t my_cpu_id; \
+	void lock_stuck(lock_t *) { abort(); } // (a test that waits for ever has failed)
 
 #define system we_dont_want_to_define_system
 #include <iostream>

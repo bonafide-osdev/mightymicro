@@ -125,15 +125,22 @@ static inline void lock_init(lock_t * l) {
 	l->count = 0;
 }
 
+// A processor has waited for a lock for several seconds, so it never will be free. Say so, once
+#define LOCK_STUCK (1u << 26) // (in long_waits)
+__C void lock_stuck(lock_t * l);
+
 static inline void lock_grab(lock_t * l) {
+	unsigned waited = 0;
 	// See if we already hold the lock first,
 	// as compare_and_swap could be expensive.
 	if (atomic_read(&l->holder) != my_cpu_id) {
 		do {
 			// Read the lock normally at first until it seems to be
 			// free, to avoid contention on the bus.
-			while (atomic_read(&l->holder) != MAX_ATOMIC_T)
+			while (atomic_read(&l->holder) != MAX_ATOMIC_T) {
 				long_wait();
+				if (++waited == LOCK_STUCK) lock_stuck(l);
+			}
 			// It seems to be free. Try to grab it.
 		} while (compare_and_swap(&l->holder, MAX_ATOMIC_T, my_cpu_id) != MAX_ATOMIC_T);
 	}
