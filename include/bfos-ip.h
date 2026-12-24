@@ -47,6 +47,8 @@ ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], struct process_s *proc[2],
 // There's something new for this process's threads that are waiting in ipc_recv
 // (a message, or that an end is gone): they look again
 void ipc_wake(struct process_s *p);
+// A process has ended: whoever has a cap for it gets that as they would a closed connection
+void ipc_process_ended(struct process_s *p);
 
 // Which end of it a process's cap is, or -1
 int ipc_object_end(ipc_cap_object_t *ico, struct process_s *p, cap_id cap);
@@ -66,7 +68,8 @@ bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_
 // from cap, or if it's 0, from any cap: it's set to which. The caps that came
 // with it go in transfer, which is filled up with 0s: any more are destroyed
 // when all of the message is received. Returns its size, or 0 if there isn't one
-// (with block, it waits for one, unless cap can't get any more)
+// (with block, it waits for one, unless cap can't get any more). A process's cap never has
+// one, but it's the same: that's when it ends
 size_t ipc_recv(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max, bool block);
 // Send a message, and get the answer in its place
 size_t ipc_send(cap_id *cap, pointer message, size_t size, cap_id *transfer, size_t transfer_max);

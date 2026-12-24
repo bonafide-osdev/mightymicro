@@ -99,6 +99,7 @@ static cap_t *take_cap(process_t *p, enum cap_type type){
 	t->first_free_cap.id = c->info.free.next.id;
 	c->kernel.type = type;
 	c->info.process = NULL;
+	c->told = false;
 	c->id.split.version++;
 	return c;
 }

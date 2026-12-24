@@ -68,6 +68,8 @@ typedef struct process_s {
 	atomic_t users; // its threads, and the caps for it: it ends when there are none
 	atomic_t refs; // what's looking at this: it's freed when there are none
 	bool dead; // its last thread is gone, so it can't get more threads or caps
+	bool ended; // and everything it had is freed: whoever has a cap for it can be told
+	u32 ended_order; // when that was (see next_order)
 	volatile bool killed; // its threads end instead of going back to the program, and don't wait (see process_kill)
 	struct process_s * next_unused; // (for the collector)
 

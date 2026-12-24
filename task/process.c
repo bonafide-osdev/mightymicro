@@ -39,6 +39,7 @@ process_t *process_create(const char *description){
 	p->users = 1;
 	p->refs = 1; // (the users', which the collector releases)
 	p->dead = false;
+	p->ended = false;
 	p->killed = false;
 	set_description(p, description);
 
@@ -77,6 +78,7 @@ void process_end(process_t *p){
 	lock_release(&system.process_l);
 	cap_delete_all(p); // (whatever was talking to it finds out)
 	vus_empty(p);
+	ipc_process_ended(p);
 }
 
 // Is this thread waiting for something, other than its turn ? (The queues are locked)

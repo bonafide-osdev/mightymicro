@@ -191,6 +191,36 @@ static bool has_news(const ipc_cap_object_t *ico, int me){
 	return ico->mesgs[me] != NULL || (ico->proc[!me] == NULL && !ico->told[me]);
 }
 
+void ipc_process_ended(process_t *p){
+	p->ended_order = next_order();
+	__atomic_store_n(&p->ended, true, __ATOMIC_RELEASE);
+	// (anything can have a cap for it, and this doesn't happen often. Those that don't look again, and wait)
+	lock_grab(&system.process_l);
+	for(process_t *other = system.process; other != NULL; other = other->next){
+		ipc_wake(other);
+	}
+	lock_release(&system.process_l);
+}
+
+static bool process_ended(const cap_t *c){
+	return c->info.process != NULL && __atomic_load_n(&c->info.process->ended, __ATOMIC_ACQUIRE);
+}
+
+// Has the process that this cap is for ended ? told: they know now. can_wait is set if it hasn't, but could
+static bool ipc_check_process(cap_id cap, bool told, bool *can_wait){
+	process_t *p = running_proc();
+	bool ended = false;
+	lock_grab(&p->caps->l);
+	cap_t *c = cap_find(p, cap);
+	if(c != NULL && c->kernel.type == process_cap_t){
+		ended = process_ended(c);
+		if(!ended) *can_wait = true;
+		if(ended && told) c->told = true;
+	}
+	lock_release(&p->caps->l);
+	return ended;
+}
+
 // The one of our caps that has the oldest thing to receive, or 0
 static cap_id ipc_find_data(void){
 	process_t *p = running_proc();
@@ -199,6 +229,13 @@ static cap_id ipc_find_data(void){
 	u32 oldest = 0;
 	for(u32 i = 0; i < p->caps->size; i++){
 		cap_t *c = &p->caps->table[i];
+		if(c->kernel.type == process_cap_t && !c->told && process_ended(c)){
+			const u32 order = c->info.process->ended_order;
+			if(found.id == 0 || (s32)(order - oldest) < 0){
+				found = c->id;
+				oldest = order;
+			}
+		}
 		if(c->kernel.type != ipc_cap_t){
 			continue;
 		}
@@ -254,6 +291,8 @@ static size_t receive(cap_id *c, pointer message, size_t size, cap_id *transfer,
 			found = true;
 		}
 		lock_release(&ico->lock);
+	}else if(ipc_check_process(cap, c->id == 0, can_wait)){ // (there's no message, as if an end was gone)
+		found = true;
 	}
 	if(finished != NULL){
 		for(size_t i = finished->cdone; i < finished->clen; i++){
