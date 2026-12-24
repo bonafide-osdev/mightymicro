@@ -6,7 +6,7 @@
 bool arch_int_init(void);
 bool arch_int_init_mm(void);
 void interrupt_handler(arch_stack_t *stack); // (interrupts.s calls it)
-void program_fault(arch_stack_t *stack); // end the thread that did something wrong. It returns if it was the kernel
+void program_fault(arch_stack_t *stack); // end the program that did something wrong. It returns if it was the kernel
 
 #define SYSCALL_INT 0x40 // the interrupts from here on are system calls
 #define SYSCALLS 64

@@ -139,8 +139,8 @@ static void irq_handler(u8 irq){
 	}
 }
 
-// The program that's running has done something that it can't. Only the thread that did
-// it ends (so the program does, if it hasn't got any others). Returns if it was the kernel
+// The program that's running has done something that it can't. All of it ends, as its other
+// threads could wait for this one for ever. Returns if it was the kernel
 void program_fault(arch_stack_t *stack){
 	if((stack->cs & 3) != 3 || my_cpu == NULL || running_thread() == NULL){
 		return;
@@ -149,6 +149,7 @@ void program_fault(arch_stack_t *stack){
 	debug_printf("'%s' has crashed (interrupt 0x%x)\n", running_proc()->description, (u32)stack->interrupt);
 	do_debug_printf(stack);
 	lock_release(&print_lock);
+	process_kill(running_proc());
 	thread_delete_self();
 }
 
