@@ -88,9 +88,9 @@ void process_destroy(process_t *p){
 		system.process = p->next;
 	}
 	lock_release(&system.process_l);
-	debug_printf("Destroyed process '%s'\n", p->description);
 	mm_free((pointer)p->caps->table);
 	mm_free((pointer)p->caps);
 	mm_free(p->vmc_page);
+	debug_printf("Destroyed process '%s' (%u pages are free)\n", p->description, (unsigned)mm_phys_unused());
 	mm_free((pointer)p);
 }

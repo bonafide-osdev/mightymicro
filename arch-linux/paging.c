@@ -41,6 +41,14 @@ u32 mm_phys_reference(pointer page){
 	return ++pages[i].count;
 }
 
+u32 mm_phys_unused(void){
+	u32 unused = 0;
+	for(size_t i = 0; i < PAGES; i++){
+		unused += (pages[i].count == 0);
+	}
+	return unused;
+}
+
 pointer mm_phys_alloc(void){
 	pointer page = mm_valloc(PAGE_SIZE);
 	if(page != 0) mm_phys_reference(page);

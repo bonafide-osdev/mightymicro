@@ -53,6 +53,7 @@ __C pointer paging_phys_addr(pointer vaddr);
 __C pointer mm_phys_alloc(void); // a page, with one reference (0: there's no room)
 __C u32 mm_phys_reference(pointer page); // add another
 __C bool mm_phys_free(pointer page); // remove one: was it the last ?
+__C u32 mm_phys_unused(void); // how many are free
 
 // What regions (see bfos-regions.h) are made with:
 // A page of the kernel's, with 0s in it, and where that is. mm_free it (0: there's no memory)

@@ -82,6 +82,7 @@ __C pointer paging_phys_addr(pointer vaddr);
 __C pointer mm_phys_alloc(void); // a page, with one reference
 __C u32 mm_phys_reference(pointer page); // add another
 __C bool mm_phys_free(pointer page); // remove one: was it the last ?
+__C u32 mm_phys_unused(void); // how many are free
 // Get these pages, with a reference to each
 __C bool mm_phys_grab_range(pointer start, size_t size);
 
