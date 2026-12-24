@@ -9,7 +9,7 @@ bool ipmm_init(void){
 	return true;
 }
 
-// The memory is SHARE_SIZE bytes, whatever size it has to be, as the processes share
+// It takes SHARE_SIZE bytes of addresses, whatever size it has to be, as the processes share
 // a region: so what either of them puts there, the other one has
 ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], process_t *proc[2], size_t size){
 	if(size == 0 || size > SHARE_SIZE){
@@ -19,7 +19,8 @@ ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], process_t *proc[2], size_t
 	if(imo == NULL){
 		return NULL;
 	}
-	imo->region = region_create_shared();
+	size_t pages = (size - 1) / PAGE_SIZE + 1;
+	imo->region = region_create_shared(pages);
 	if(imo->region == NULL){
 		mm_free((pointer)imo);
 		return NULL;
@@ -30,7 +31,7 @@ ipmm_cap_object_t *ipmm_object_create(cap_id caps[2], process_t *proc[2], size_t
 		mm_free((pointer)imo);
 		return NULL;
 	}
-	imo->block_size = SHARE_SIZE;
+	imo->block_size = pages * PAGE_SIZE;
 	lock_init(&imo->lock);
 	bool ok = true;
 	for(int i = 0; i < 2; i++){

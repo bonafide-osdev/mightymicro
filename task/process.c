@@ -75,7 +75,7 @@ void process_end(process_t *p){
 	p->dead = true;
 	lock_release(&system.process_l);
 	cap_delete_all(p); // (whatever was talking to it finds out)
-	region_empty(p->address_space);
+	vus_empty(p);
 }
 
 void process_destroy(process_t *p){

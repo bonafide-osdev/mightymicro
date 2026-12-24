@@ -36,7 +36,7 @@ static test_result mapping() {
 	mem_region *as = region_create_address_space();
 	pointer page = mm_phys_alloc(), other = mm_phys_alloc(), at = system.u_virt_start + 5 * PAGE_SIZE;
 	check(as && page && other);
-	check(region_map(as, at, page, MR_WRITE));
+	check(region_map(as, at, page, MR_WRITE | MR_NEW));
 	check(references(page) == 2);
 	check(region_used(as) == PAGE_SIZE);
 	check(hardware(as, at) == arch_region_page(page, true));
@@ -45,9 +45,8 @@ static test_result mapping() {
 	check(hardware(as, at) == arch_region_page(other, false));
 	check(!region_fault(as, at, true));
 	region_unmap(as, at);
-	region_unmap(as, at + SHARE_SIZE); // (nothing's there)
 	check(references(other) == 1 && region_used(as) == 0 && hardware(as, at) == 0);
-	check(region_map(as, at, page, 0));
+	check(region_map(as, at, page, MR_NEW));
 	region_free_address_space(as);
 	check(references(page) == 1);
 	mm_phys_free(page);
@@ -60,7 +59,9 @@ static test_result faults() {
 	pointer at = system.u_virt_start + USER_SIZE - PAGE_SIZE;
 	check(!region_fault(as, system.u_virt_stop, false));
 	check(!region_fault(as, system.u_virt_start - 1, false));
+	check(region_promise(as, at, 1, true) && mm_phys_promised() == 1);
 	pointer page = region_grab(as, at + 123, true);
+	check(mm_phys_promised() == 0);
 	check(page && references(page) == 2);
 	for (size_t i = 0; i < PAGE_SIZE; i++) check(((u8 *)page)[i] == 0);
 	check(region_grab(as, at, false) == page);
@@ -73,9 +74,11 @@ static test_result faults() {
 static test_result copy_on_write() {
 	mem_region *a = region_create_address_space(), *b = region_create_address_space();
 	pointer at = system.u_virt_start;
+	check(region_promise(a, at, 1, true));
 	pointer page = region_grab(a, at, true);
 	memset((void *)page, 0x5A, PAGE_SIZE);
-	check(region_map(b, at, page, MR_COW));
+	check(region_map(b, at, page, MR_COW | MR_NEW));
+	check(mm_phys_promised() == 1); // (for the copy)
 	check(references(page) == 3);
 	pointer read = region_grab(b, at, false);
 	check(read == page);
@@ -83,22 +86,52 @@ static test_result copy_on_write() {
 	check(hardware(b, at) == arch_region_page(page, false));
 	pointer copy = region_grab(b, at, true); // (it's written to)
 	check(copy != page && references(page) == 2 && references(copy) == 2);
+	check(mm_phys_promised() == 0);
 	check(memcmp((void *)copy, (void *)page, PAGE_SIZE) == 0);
 	check(hardware(b, at) == arch_region_page(copy, true));
 	mm_phys_free(copy);
+	// If it's the only one that has it when it's written to, there's nothing to copy
+	check(region_map(b, at + PAGE_SIZE, page, MR_COW | MR_NEW));
 	mm_phys_free(page);
 	region_free_address_space(a);
+	pointer same = region_grab(b, at + PAGE_SIZE, true);
+	check(same == page && references(page) == 2 && mm_phys_promised() == 0);
+	mm_phys_free(same);
 	region_free_address_space(b);
+	return true;
+}
+
+// What's promised is given back, whether or not it was used
+static test_result promises() {
+	mem_region *as = region_create_address_space();
+	pointer at = system.u_virt_start;
+	check(!region_promise(as, at, mm_phys_unused() + 1, true) && mm_phys_promised() == 0);
+	check(region_promise(as, at, 10, true) && mm_phys_promised() == 10);
+	check(region_fault(as, at, true) && region_fault(as, at + PAGE_SIZE, false) && mm_phys_promised() == 8);
+	for (int i = 0; i < 5; i++) region_unmap(as, at + i * PAGE_SIZE);
+	check(mm_phys_promised() == 5 && region_used(as) == 0);
+	check(region_promise(as, at, 5, false) && mm_phys_promised() == 5); // (only the tables)
+	at += 20 * PAGE_SIZE; // (and some for later)
+	check(region_promise(as, at, 3, false));
+	region_later(as, at, 3);
+	check(mm_phys_promised() == 5 && region_used(as) == 0);
+	check(region_fault(as, at, true) && region_used(as) == PAGE_SIZE && mm_phys_promised() == 5);
+	region_unmap(as, at);
+	region_unmap(as, at + PAGE_SIZE);
+	check(mm_phys_promised() == 5 && region_used(as) == 0);
+	region_free_address_space(as);
+	check(mm_phys_promised() == 0);
 	return true;
 }
 
 static test_result sharing() {
 	mem_region *a = region_create_address_space(), *b = region_create_address_space();
-	mem_region *shared = region_create_shared();
+	mem_region *shared = region_create_shared(2);
 	pointer at = (system.u_virt_start + SHARE_SIZE - 1) / SHARE_SIZE * SHARE_SIZE;
 	check(a && b && shared);
 	check(region_share(a, at, shared) && region_share(b, at, shared));
-	check(shared->references == 3);
+	check(shared->references == 3 && mm_phys_promised() == 2);
+	check(!region_fault(a, at + 2 * PAGE_SIZE, true)); // (it isn't that big)
 	pointer page = region_grab(a, at + PAGE_SIZE, true);
 	check(region_grab(b, at + PAGE_SIZE, true) == page);
 	mm_phys_free(page);
@@ -106,7 +139,9 @@ static test_result sharing() {
 	check(references(page) == 2 && region_used(b) == PAGE_SIZE);
 	check(region_share(b, at, NULL));
 	check(references(page) == 2 && region_used(b) == 0 && hardware(b, at) == 0);
+	check(mm_phys_promised() == 1);
 	region_release(shared);
+	check(mm_phys_promised() == 0);
 	check(references(page) == 1);
 	mm_phys_free(page);
 	region_free_address_space(b);
@@ -118,7 +153,7 @@ static test_result no_memory() {
 	mem_region *as = region_create_address_space();
 	pointer at = system.u_virt_start;
 	size_t pages = 0;
-	while (at < system.u_virt_stop && region_fault(as, at, true)) {
+	while (at < system.u_virt_stop && region_promise(as, at, 1, true) && region_fault(as, at, true)) {
 		at += PAGE_SIZE;
 		pages++;
 	}
@@ -147,6 +182,7 @@ int main() {
 	test("Mapping pages", mapping());
 	test("Page faults", faults());
 	test("Copy on write", copy_on_write());
+	test("Promising memory", promises());
 	test("Sharing memory", sharing());
 	test("Running out of memory", no_memory());
 	test("Checking that all of the memory came back", free_pages() == before);

@@ -21,7 +21,7 @@ pointer phys_grab_range(pointer start, size_t size);
 // (these are 0 if it can't be made)
 cap_id thread_create(pointer start, pointer stack);
 cap_id us_process_create(bool force_local, pointer machine_type, size_t mt_size);
-bool process_map(cap_id cap, pointer start, pointer lstart, size_t size);
+bool process_map(cap_id cap, pointer start, pointer lstart, size_t size, bool read_only);
 bool virt_copy(pointer vto, pointer vfrom, size_t size);
 bool process_thread_create(cap_id cap, pointer start, pointer stack);
 

@@ -15,6 +15,9 @@ typedef struct mem_region_s {
 	u32 references; // how many regions have it, and whoever made it
 	u32 level;
 	size_t entries; // (the top one's are only those for programs)
+	size_t promised; // how many pages have been promised, but aren't there yet: for the whole tree
+	                 // (in the top one), or for this (if it's shared)
+	size_t shared; // how many pages processes share here (0: it isn't for that)
 	pointer *table; // the processor's table
 	pointer phys; // (and where that is)
 	union {
@@ -27,6 +30,9 @@ typedef struct mem_region_s {
 #define MR_READ 0x2 // (they all have this)
 #define MR_COW 0x10 // copy on write: whoever writes to it gets a page of their own
 
+#define MR_LATER 0x40 // (this without a page) there's only a promise of one when it's first used, if there's memory
+#define MR_NEW 0x20 // (only for region_map) nothing's there, and no page has been promised for it
+
 __BEGINC
 void regions_init(void);
 
@@ -38,6 +44,13 @@ void region_free_address_space(mem_region *as);
 // How much memory it has pages for (what it shares counts too)
 size_t region_used(mem_region *as);
 
+// These pages will be used (which nothing's at yet), so there has to be memory for them, and for
+// the tables that say where they are. needed: false if it's only for those. false: there isn't.
+// Every page that's used needs this first (or to be mapped with MR_NEW), and then region_unmap
+bool region_promise(mem_region *as, pointer virt, size_t pages, bool needed);
+// The same for pages that might not be used (it's for stacks): their tables are there, but nothing's
+// promised. They get a page when they're used, if there's one left
+void region_later(mem_region *as, pointer virt, size_t pages);
 // Have the page at phys at virt, in place of what's there. (That's another reference to
 // it.) false: there's no memory
 bool region_map(mem_region *as, pointer virt, pointer phys, u32 flags);
@@ -48,8 +61,9 @@ bool region_fault(mem_region *as, pointer virt, bool write);
 // The page that's there after that, with another reference: mm_phys_free it (0: there isn't one)
 pointer region_grab(mem_region *as, pointer virt, bool write);
 
-// What processes can share: SHARE_SIZE bytes (NULL: there's no memory)
-mem_region *region_create_shared(void);
+// What processes can share: it's SHARE_SIZE bytes, but only this many pages can be used (NULL: there's
+// no memory)
+mem_region *region_create_shared(size_t pages);
 void region_release(mem_region *mr); // (whoever made it doesn't need it any more)
 // Have it at virt, in place of what's there (NULL: nothing). false: there's no memory
 bool region_share(mem_region *as, pointer virt, mem_region *mr);

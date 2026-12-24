@@ -20,7 +20,7 @@ bool module_details(pointer index, pointer name, size_t name_length, pointer mod
 	return true;
 }
 
-// (It can't write to them: it gets its own copy of a page if it tries)
+// (It can't write to them, so this needs no memory)
 bool module_map(pointer index, pointer vaddr, size_t size){
 	if(index >= system.mod_c || vaddr % PAGE_SIZE != 0){
 		return false;
@@ -30,7 +30,7 @@ bool module_map(pointer index, pointer vaddr, size_t size){
 		size = mod->end - mod->start;
 	}
 	for(pointer i = 0; i < size; i += PAGE_SIZE){ // (modules start on a page)
-		if(!region_map(running_proc()->address_space, vaddr + i, mod->start + i, MR_COW)){
+		if(!vus_map(running_proc(), vaddr + i, mod->start + i, MR_READ)){
 			return false;
 		}
 	}

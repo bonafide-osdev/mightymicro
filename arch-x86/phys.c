@@ -11,6 +11,9 @@
 static volatile pointer *volatile phys_stack; // the free pages
 static pointer stack_end; // (its bottom: there are none when it gets here)
 static u32 *phys_refcounter; // how many references there are to each page
+// How many of the free pages have been promised to someone, who hasn't used them yet
+static size_t promised;
+static size_t reserve; // and how many aren't promised to anyone: the kernel's tables need some
 #define NOT_RAM 0x80000000 // (part of the count) it's a device's: it's never given out
 
 // Paging can need physical memory while it has its own lock, so nothing here can
@@ -40,6 +43,26 @@ u32 mm_phys_refcount(pointer page){
 
 u32 mm_phys_unused(void){
 	return (stack_end - (pointer)phys_stack) / sizeof(*phys_stack);
+}
+
+size_t mm_phys_promised(void){
+	return promised;
+}
+
+bool mm_phys_promise(size_t pages){
+	lock_grab(&phys_lock);
+	size_t unused = mm_phys_unused();
+	bool ok = (unused >= promised + reserve && unused - promised - reserve >= pages);
+	if(ok) promised += pages;
+	lock_release(&phys_lock);
+	return ok;
+}
+
+void mm_phys_unpromise(size_t pages){
+	lock_grab(&phys_lock);
+	assert(promised >= pages);
+	promised -= pages;
+	lock_release(&phys_lock);
 }
 
 pointer mm_phys_alloc(void){
@@ -98,6 +121,13 @@ bool mm_phys_grab_range(pointer start, size_t size){
 	for(pointer page = first; page <= last && unused; page++){
 		unused = (phys_refcounter[page] == 0);
 	}
+	if(unused){ // (what's RAM can't be what's been promised)
+		size_t ram = 0;
+		for(volatile pointer *p = phys_stack; (pointer)p != stack_end; p++){
+			ram += (*p / PAGE_SIZE >= first && *p / PAGE_SIZE <= last);
+		}
+		unused = (ram == 0 || mm_phys_unused() >= promised + reserve + ram);
+	}
 	if(unused){
 		for(pointer page = first; page <= last; page++){
 			phys_refcounter[page] = NOT_RAM | 1;
@@ -123,5 +153,7 @@ bool __attribute__((section("init"))) mm_phys_init(void){
 	phys_stack = (pointer *)mb_info->phys_stack;
 	stack_end = (mb_info->phys_stack / PHYS_STACK_SIZE + 1) * PHYS_STACK_SIZE;
 	phys_refcounter = (u32 *)mb_info->phys_ref;
+	promised = 0;
+	reserve = 64 + mm_phys_unused() / 512; // (phys_refcounter needs one for each 1024)
 	return true;
 }

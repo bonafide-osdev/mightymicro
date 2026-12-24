@@ -15,8 +15,8 @@ static bool check_caps(pointer address, pointer count){
 pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, pointer e){
 	cap_id cap = { a };
 	switch(id){
-		case 0: // balloc ( size )
-			return vus_alloc(a);
+		case 0: // balloc ( size , later )
+			return vus_alloc(a, b);
 		case 1: // bunalloc ( address , size )
 			return check_addr(a, b) && vus_free(a, b);
 		case 2: // palloc ( address , size )
@@ -69,8 +69,8 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			return true;
 		case 23: // create_process ( force_local , machine_type , size )
 			return check_addr(b, c) ? us_process_create(a, b, c).id : 0;
-		case 24: // process_map ( cap , start , local , size )
-			return check_addr(b, d) && check_addr(c, d) && process_map(cap, b, c, d);
+		case 24: // process_map ( cap , start , local , size , read_only )
+			return check_addr(b, d) && check_addr(c, d) && process_map(cap, b, c, d, e == 1);
 		case 25: // process_thread_create ( cap , start , stack )
 			// (it can get its own stack)
 			return check_addr(b, 1) && (c == 0 || check_addr(c - 1, 1)) && process_thread_create(cap, b, c);

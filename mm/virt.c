@@ -81,6 +81,10 @@ static const u16 small_sizes[] = { 16, 32, 48, 64, 96, 128, 192, 256, 336, 496, 
 static small_page_t *small_pages[SMALL_SIZES]; // those with a free piece
 static lock_t small_lock; // (this is before vk_lock)
 
+bool mm_is_heap(pointer address){
+	return address >= system.k_virt_start && address < (pointer)vmblocks;
+}
+
 bool mm_virt_init(void) {
 	vms.free = vme.free = false;
 	vms.next = &vme;
@@ -188,6 +192,10 @@ pointer mm_valloc(size_t size){
 		return 0;
 	}
 	size = (size + PAGE_SIZE - 1) & PAGE_MASK; // whole pages
+	if(!paging_promise(size / PAGE_SIZE)){
+		debug_printf("VALLOC: no memory for 0x%zx\n", size);
+		return 0;
+	}
 	lock_grab(&vk_lock);
 	vmblock_t *c = vme.prev, *vb;
 	pointer start = 0;
@@ -211,6 +219,7 @@ pointer mm_valloc(size_t size){
 		vmblock_insert(vb, c);
 	}
 	lock_release(&vk_lock);
+	if(start == 0) paging_unpromise(size / PAGE_SIZE);
 	return start;
 }
 
@@ -245,6 +254,8 @@ void mm_free(pointer address){
 	for(pointer i = first; i < last; i += PAGE_SIZE){
 		if(paging_phys_addr(i) != 0){
 			paging_unmap(i);
+		}else{
+			paging_unpromise(1); // (nothing used it)
 		}
 	}
 	lock_release(&vk_lock);

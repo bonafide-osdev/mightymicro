@@ -82,7 +82,16 @@ __C pointer paging_phys_addr(pointer vaddr);
 __C pointer mm_phys_alloc(void); // a page, with one reference
 __C u32 mm_phys_reference(pointer page); // add another
 __C bool mm_phys_free(pointer page); // remove one: was it the last ?
+__C u32 mm_phys_refcount(pointer page);
 __C u32 mm_phys_unused(void); // how many are free
+// Pages are found when they're first used, so they're promised before that. false: there
+// aren't that many. Whoever's promised one has to unpromise it when they get it, or won't
+__C bool mm_phys_promise(size_t pages);
+__C void mm_phys_unpromise(size_t pages);
+__C size_t mm_phys_promised(void); // how many are
+// The same for the kernel's heap (whose pages are unpromised when they're mapped)
+__C bool paging_promise(size_t pages);
+__C void paging_unpromise(size_t pages);
 // Get these pages, with a reference to each
 __C bool mm_phys_grab_range(pointer start, size_t size);
 

@@ -115,6 +115,9 @@ bool paging_map(pointer virt, pointer phys, pointer mode){
 		flush_others(virt);
 	}
 	lock_release(&paging_lock);
+	if(!(old & PRESENT) && mm_is_heap(virt)){
+		mm_phys_unpromise(1); // (this is what mm_valloc was promised)
+	}
 	if(old & PRESENT){ // was a page already mapped in
 		mm_phys_free(old & PAGE_MASK); // deals with all the ref counting
 	}
@@ -173,6 +176,14 @@ void paging_add_kernel(pointer *table, pointer phys){
 		table[i] = ours[i];
 	}
 	table[TOP_INDEX(PAGE_TABLES)] = phys | WRITABLE | PRESENT; // self-referenced (so we can edit all the page tables)
+}
+
+bool paging_promise(size_t pages){
+	return mm_phys_promise(pages);
+}
+
+void paging_unpromise(size_t pages){
+	mm_phys_unpromise(pages);
 }
 
 pointer paging_new_page(pointer *phys){
@@ -267,7 +278,7 @@ void pagefault_handler(arch_stack_t *stack){
 	pointer cr2 = read_cr2();
 	bool done;
 	if(cr2 >= system.u_virt_start && cr2 < system.u_virt_stop){
-		done = running_thread() != NULL && region_fault(running_proc()->address_space, cr2, stack->error & PF_WRITE);
+		done = running_thread() != NULL && vus_fault(running_proc(), cr2, stack->error & PF_WRITE);
 	}else{
 		// (it can happen with this lock already: phys.c uses what's here too)
 		lock_grab(&paging_lock);
@@ -283,8 +294,5 @@ void pagefault_handler(arch_stack_t *stack){
 		print_scheduling(); // (its locks come before print_lock)
 		print_processes();
 		halt();
-	}
-	if(cr2 < KERNEL_START && running_thread() != NULL){
-		vus_falloc(cr2 & PAGE_MASK, PAGE_SIZE); // (it might not have been allocated)
 	}
 }

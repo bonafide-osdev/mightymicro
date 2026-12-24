@@ -36,7 +36,8 @@ static bool find_pages(pointer address, size_t size, size_t *page, size_t *count
 	return true;
 }
 
-pointer vus_alloc(size_t size){
+// (needed: there has to be memory for it. later: but not for this many of its pages, from the start)
+static pointer find_space(size_t size, bool needed, size_t later){
 	if(size == 0 || running_thread() == NULL){
 		return 0;
 	}
@@ -48,13 +49,36 @@ pointer vus_alloc(size_t size){
 	for(size_t page = 0, unused = 0; page < pages; page++){
 		unused = page_used(p, page) ? 0 : unused + 1;
 		if(unused == wanted){
-			set_pages(p, page + 1 - wanted, wanted, true);
-			found = system.u_virt_start + (page + 1 - wanted) * PAGE_SIZE;
+			page = page + 1 - wanted;
+			pointer address = system.u_virt_start + page * PAGE_SIZE;
+			if(region_promise(p->address_space, address, wanted, false) &&
+			   (!needed || region_promise(p->address_space, address + later * PAGE_SIZE, wanted - later, true))){
+				if(later > 0) region_later(p->address_space, address, later);
+				set_pages(p, page, wanted, true);
+				found = address;
+			}
 			break;
 		}
 	}
 	lock_release(&p->vmc_lock);
 	return found;
+}
+
+pointer vus_alloc(size_t size, size_t later){
+	return (later < size) ? find_space(size, true, later / PAGE_SIZE) : 0;
+}
+
+pointer vus_alloc_space(size_t size){
+	return find_space(size, false, 0);
+}
+
+void vus_free_space(pointer address, size_t size){
+	size_t page, count;
+	if(find_pages(address, size, &page, &count)){
+		lock_grab(&running_proc()->vmc_lock);
+		set_pages(running_proc(), page, count, false);
+		lock_release(&running_proc()->vmc_lock);
+	}
 }
 
 bool vus_falloc(pointer start, size_t size){
@@ -71,11 +95,66 @@ bool vus_falloc_for(process_t *p, pointer start, size_t size){
 	for(size_t i = 0; i < count && unused; i++){
 		unused = !page_used(p, page + i);
 	}
+	unused = unused && region_promise(p->address_space, system.u_virt_start + page * PAGE_SIZE, count, true);
 	if(unused){
 		set_pages(p, page, count, true);
 	}
 	lock_release(&p->vmc_lock);
 	return unused;
+}
+
+// (with vmc_lock) Is this page in use ? If not, it is now, if there's memory for it
+static bool use_page(process_t *p, pointer address){
+	size_t page = (address - system.u_virt_start) / PAGE_SIZE;
+	if(page_used(p, page)){
+		return true;
+	}
+	if(!region_promise(p->address_space, address & PAGE_MASK, 1, true)){
+		return false;
+	}
+	set_pages(p, page, 1, true);
+	return true;
+}
+
+bool vus_fault(process_t *p, pointer address, bool write){
+	if(!check_addr(address, 1)){
+		return false;
+	}
+	lock_grab(&p->vmc_lock);
+	bool ok = use_page(p, address) && region_fault(p->address_space, address, write);
+	lock_release(&p->vmc_lock);
+	return ok;
+}
+
+pointer vus_grab(process_t *p, pointer address, bool write){
+	if(!check_addr(address, 1)){
+		return 0;
+	}
+	lock_grab(&p->vmc_lock);
+	pointer page = use_page(p, address) ? region_grab(p->address_space, address, write) : 0;
+	lock_release(&p->vmc_lock);
+	return page;
+}
+
+bool vus_map(process_t *p, pointer address, pointer phys, u32 flags){
+	if(!check_addr(address, PAGE_SIZE)){
+		return false;
+	}
+	size_t page = (address - system.u_virt_start) / PAGE_SIZE;
+	lock_grab(&p->vmc_lock);
+	bool ok = region_map(p->address_space, address, phys, flags | (page_used(p, page) ? 0 : MR_NEW));
+	if(ok){
+		set_pages(p, page, 1, true);
+	}
+	lock_release(&p->vmc_lock);
+	return ok;
+}
+
+void vus_empty(process_t *p){
+	lock_grab(&p->vmc_lock);
+	region_empty(p->address_space);
+	set_pages(p, 0, (system.u_virt_stop - system.u_virt_start) / PAGE_SIZE, false);
+	lock_release(&p->vmc_lock);
 }
 
 bool vus_free(pointer address, size_t size){

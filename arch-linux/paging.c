@@ -41,12 +41,44 @@ u32 mm_phys_reference(pointer page){
 	return ++pages[i].count;
 }
 
+u32 mm_phys_refcount(pointer page){
+	size_t i = find(page);
+	return (i == PAGES) ? 0 : pages[i].count;
+}
+
 u32 mm_phys_unused(void){
 	u32 unused = 0;
 	for(size_t i = 0; i < PAGES; i++){
 		unused += (pages[i].count == 0);
 	}
 	return unused;
+}
+
+static size_t promised;
+
+size_t mm_phys_promised(void){
+	return promised;
+}
+
+bool mm_phys_promise(size_t count){
+	if(promised + count > mm_phys_unused()) return false;
+	promised += count;
+	return true;
+}
+
+void mm_phys_unpromise(size_t count){
+	assert(promised >= count);
+	promised -= count;
+}
+
+// (Linux finds the heap's)
+bool paging_promise(size_t count){
+	(void)count;
+	return true;
+}
+
+void paging_unpromise(size_t count){
+	(void)count;
 }
 
 pointer mm_phys_alloc(void){

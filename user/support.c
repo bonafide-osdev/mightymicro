@@ -28,8 +28,9 @@ cap_id us_process_create(bool force_local, pointer machine_type, size_t mt_size)
 }
 
 // Share pages of this process's with another one. It can't write to them: it
-// gets its own copy of a page if it tries
-bool process_map(cap_id cap, pointer start, pointer lstart, size_t size){
+// gets its own copy of a page if it tries. (read_only: it won't, so there doesn't have to
+// be any memory for that)
+bool process_map(cap_id cap, pointer start, pointer lstart, size_t size, bool read_only){
 	if(start % PAGE_SIZE != 0 || lstart % PAGE_SIZE != 0){
 		return false;
 	}
@@ -38,12 +39,11 @@ bool process_map(cap_id cap, pointer start, pointer lstart, size_t size){
 		return false;
 	}
 	bool ok = true;
-	vus_falloc_for(to, start, size);
 	for(pointer i = 0; i < size && ok; i += PAGE_SIZE){
-		pointer page = region_grab(running_proc()->address_space, lstart + i, false); // (another thread could free it)
+		pointer page = vus_grab(running_proc(), lstart + i, false); // (another thread could free it)
 		ok = (page != 0);
 		if(ok){
-			ok = region_map(to->address_space, start + i, page, MR_COW);
+			ok = vus_map(to, start + i, page, read_only ? MR_READ : MR_COW);
 			mm_phys_free(page);
 		}
 	}
@@ -56,13 +56,13 @@ bool virt_copy(pointer vto, pointer vfrom, size_t size){
 	if(vto % PAGE_SIZE != 0 || vfrom % PAGE_SIZE != 0){
 		return false;
 	}
-	mem_region *as = running_proc()->address_space;
+	process_t *p = running_proc();
 	bool ok = true;
 	for(pointer i = 0; i < size && ok; i += PAGE_SIZE){
-		pointer page = region_grab(as, vfrom + i, true);
+		pointer page = vus_grab(p, vfrom + i, true);
 		ok = (page != 0);
 		if(ok){
-			ok = region_map(as, vto + i, page, MR_WRITE);
+			ok = vus_map(p, vto + i, page, MR_WRITE);
 			mm_phys_free(page);
 		}
 	}
@@ -80,22 +80,18 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack){
 }
 
 pointer phys_grab_range(pointer start, size_t size){
-	pointer address = vus_alloc(size);
+	pointer address = vus_alloc_space(size);
 	if(address == 0){
 		return 0;
 	}
 	if(!mm_phys_grab_range(start, size)){
-		vus_free(address, size);
+		vus_free_space(address, size);
 		return 0;
 	}
-	bool ok = true;
 	for(size_t i = 0; i < size; i += PAGE_SIZE){
-		ok = ok && region_map(running_proc()->address_space, address + i, start + i, MR_WRITE);
+		bool ok = region_map(running_proc()->address_space, address + i, start + i, MR_WRITE | MR_NEW);
+		assert(ok); // (the tables are there already)
 		mm_phys_free(start + i); // (the region keeps it now)
-	}
-	if(!ok){
-		vus_free(address, size);
-		return 0;
 	}
 	return address;
 }
