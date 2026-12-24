@@ -279,6 +279,7 @@ void pagefault_handler(arch_stack_t *stack){
 		debug_printf("PF @ 0x%lx { 0x%lx in %p }\n", cr2, stack_pc(stack), (void *)(my_cpu ? running_thread() : NULL));
 		do_debug_printf(stack);
 		lock_release(&print_lock);
+		program_fault(stack);
 		print_scheduling(); // (its locks come before print_lock)
 		print_processes();
 		halt();

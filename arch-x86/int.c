@@ -139,6 +139,19 @@ static void irq_handler(u8 irq){
 	}
 }
 
+// The program that's running has done something that it can't. Only the thread that did
+// it ends (so the program does, if it hasn't got any others). Returns if it was the kernel
+void program_fault(arch_stack_t *stack){
+	if((stack->cs & 3) != 3 || my_cpu == NULL || running_thread() == NULL){
+		return;
+	}
+	lock_grab(&print_lock); // (so it's all together)
+	debug_printf("'%s' has crashed (interrupt 0x%x)\n", running_proc()->description, (u32)stack->interrupt);
+	do_debug_printf(stack);
+	lock_release(&print_lock);
+	thread_delete_self();
+}
+
 // stack has the interrupted code's registers. (It's part of the running thread's,
 // so this can switch to another one)
 void interrupt_handler(arch_stack_t *stack) {
@@ -184,6 +197,7 @@ void interrupt_handler(arch_stack_t *stack) {
 		default:
 			break;
 	}
+	program_fault(stack);
 	lock_grab(&print_lock); // (so it's all together)
 	debug_printf("DIDNT UNDERSTAND 0x%x\n", (u32)stack->interrupt);
 	do_debug_printf(stack);
