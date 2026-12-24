@@ -152,9 +152,7 @@ void program_fault(arch_stack_t *stack){
 	thread_delete_self();
 }
 
-// stack has the interrupted code's registers. (It's part of the running thread's,
-// so this can switch to another one)
-void interrupt_handler(arch_stack_t *stack) {
+static void handle_interrupt(arch_stack_t *stack) {
 	if(stack->interrupt >= 0x20 && stack->interrupt < 0x20 + IRQS){
 		irq_handler(stack->interrupt - 0x20);
 		return;
@@ -205,4 +203,15 @@ void interrupt_handler(arch_stack_t *stack) {
 	print_scheduling(); // (its locks come before print_lock)
 	print_processes();
 	halt();
+}
+
+// stack has the interrupted code's registers. (It's part of the running thread's,
+// so this can switch to another one)
+void interrupt_handler(arch_stack_t *stack) {
+	handle_interrupt(stack);
+	// It's about to go back to a program, so it doesn't have anything locked. (Not in an NMI: there
+	// can't be another until this one returns, and flush_others would wait for that)
+	if(stack->interrupt != 0x2 && (stack->cs & 3) == 3 && running_proc()->killed){
+		thread_delete_self();
+	}
 }

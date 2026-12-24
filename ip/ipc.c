@@ -277,7 +277,7 @@ size_t ipc_recv(cap_id *cap, pointer message, size_t size, cap_id *transfer, siz
 		bool can_wait;
 		u32 wakes = p->ipc_wakes;
 		size_t len = receive(cap, message, size, transfer, transfer_max, &can_wait);
-		if(!block || !can_wait){
+		if(!block || !can_wait || p->killed){
 			return len;
 		}
 		lock_queues();

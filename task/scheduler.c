@@ -132,6 +132,10 @@ void wait_on(queue_t * queue)
 
 void wait_on_locked(queue_t * queue)
 {
+	if (running_thread()->process->killed && queue != &finished_queue) {
+		unlock_queues(); // (nothing would wake it)
+		return;
+	}
 	wait_on_yield(queue);
 	yield_locked();
 }
@@ -149,6 +153,10 @@ void reschedule_thread_with_priority(thread_t * thread, u32 priority)
 void scheduler_pause(thread_t * thread)
 {
 	lock_queues();
+	if (thread->process->killed) {
+		unlock_queues();
+		return;
+	}
 	thread->paused = true;
 	if (thread == running_thread())
 		yield_locked(); // (until it's resumed)

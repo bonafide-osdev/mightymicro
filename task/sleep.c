@@ -19,8 +19,9 @@ void sched_tick(void){ // one tick goes by
 	// Wake up any sleeping threads which need waking up.
 	
 	// We take things off the queue until we reach one which
-	// shouldn't be woken up yet.
+	// shouldn't be woken up yet. (process_kill has to be able to find them all)
 	thread_t * thread;
+	lock_queues();
 	while ((thread = pick_thread(&sleep_queue)) &&
 		thread->entry.priority.scalar <= (u64)get_time())
 			reschedule_thread(thread);
@@ -28,4 +29,5 @@ void sched_tick(void){ // one tick goes by
 	if (thread)
 		// This one shouldn't be woken up yet. (It keeps its priority, which is its time)
 		primitive_add_thread(thread, &sleep_queue);
+	unlock_queues();
 }

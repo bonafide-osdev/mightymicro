@@ -79,6 +79,16 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack){
 	return thread.id != 0;
 }
 
+bool us_process_kill(cap_id cap){
+	process_t *p = cap_find_process(cap);
+	if(p == NULL){
+		return false;
+	}
+	process_kill(p);
+	process_unuse(p);
+	return true;
+}
+
 pointer phys_grab_range(pointer start, size_t size){
 	pointer address = vus_alloc_space(size);
 	if(address == 0){

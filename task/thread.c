@@ -33,7 +33,7 @@ static thread_t *thread_create_common(process_t *p, pointer start, pointer stack
 	}
 
 	lock_grab(&system.process_l);
-	if(p->dead){
+	if(p->dead || p->killed){
 		lock_release(&system.process_l);
 		mm_free((pointer)t);
 		return NULL;

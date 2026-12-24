@@ -100,6 +100,11 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			return true;
 		case 34: // net_connect ( )
 			return 0; // (only NPM can use other machines: 35 to 37 are for that too)
+		case 38: // process_destroy ( cap )
+			return us_process_kill(cap);
+		case 39: // process_exit ( )
+			process_kill(running_proc());
+			return false; // (it doesn't go back)
 		default:
 			debug_printf("DIDNT understand system call %lu\n", id);
 			return false;

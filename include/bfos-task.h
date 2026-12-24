@@ -68,6 +68,7 @@ typedef struct process_s {
 	atomic_t users; // its threads, and the caps for it: it ends when there are none
 	atomic_t refs; // what's looking at this: it's freed when there are none
 	bool dead; // its last thread is gone, so it can't get more threads or caps
+	volatile bool killed; // its threads end instead of going back to the program, and don't wait (see process_kill)
 	struct process_s * next_unused; // (for the collector)
 
 	enum proc_priority priority; // my priority
@@ -169,6 +170,9 @@ __C void collector_add_process(process_t *p);
 __C void thread_destroy(thread_t *t);
 __C void process_end(process_t *p);
 __C void process_destroy(process_t *p); // (nothing can be using it)
+// End all of a program's threads. Each one ends itself, once it's finished whatever it's doing in
+// the kernel. (One that's running on another processor does at that one's next tick)
+__C void process_kill(process_t *p);
 
 // Is there a program that starts the others ? Start it (false: it can't)
 __C bool have_loader(void);

@@ -39,6 +39,7 @@ process_t *process_create(const char *description){
 	p->users = 1;
 	p->refs = 1; // (the users', which the collector releases)
 	p->dead = false;
+	p->killed = false;
 	set_description(p, description);
 
 	lock_grab(&system.process_l);
@@ -76,6 +77,35 @@ void process_end(process_t *p){
 	lock_release(&system.process_l);
 	cap_delete_all(p); // (whatever was talking to it finds out)
 	vus_empty(p);
+}
+
+// Is this thread waiting for something, other than its turn ? (The queues are locked)
+static bool is_waiting(thread_t *t){
+	queue_entry_t *top = &t->entry;
+	while(top->parent != NULL) top = top->parent;
+	if(top->queue == NULL || top->queue == &finished_queue){
+		return false; // (it's running, hasn't started yet, or has ended)
+	}
+	for(size_t i = 0; i < system.cpu_c; i++){
+		if(top->queue == &system.cpu[i]->runnable_queue) return false;
+	}
+	return true;
+}
+
+void process_kill(process_t *p){
+	lock_grab(&system.process_l); // (so there can't be more threads)
+	lock_queues();
+	p->killed = true;
+	for(thread_t *t = p->thread; t != NULL; t = t->next){
+		t->paused = false;
+		if(is_waiting(t)){
+			t->parked = false;
+			unqueue_thread(t);
+			reschedule_thread(t);
+		}
+	}
+	unlock_queues();
+	lock_release(&system.process_l);
 }
 
 void process_destroy(process_t *p){
