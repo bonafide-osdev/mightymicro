@@ -11,6 +11,7 @@ typedef struct ipc_mesg_s {
 	size_t clen; // how many caps (if any) are included ?
 	size_t done, cdone; // how much of them has been received
 	struct ipc_mesg_s *next; // next mesg (if any)
+	u32 order; // when it was sent (see next_order)
 	cap_id *caps; // list of caps, whose ids are the receiver's already (after the data)
 	u8 data[];
 } ipc_mesg_t;
@@ -23,6 +24,7 @@ typedef struct ipc_cap_object_s {
 	struct process_s *proc[2]; // which 2 processes use this object
 	cap_id cap[2]; // what the capid's are in each process
 	bool told[2]; // has it been told that the other end's gone ?
+	u32 gone_order; // when an end went
 	lock_t lock; // (grab an end's cap table first, so that it isn't freed meanwhile)
 } ipc_cap_object_t;
 

@@ -9,6 +9,13 @@ bool ipc_init(void){
 	return true;
 }
 
+// Everything that's sent has the next number, so that whoever waits for any message gets
+// the oldest. What someone's told before they talk to you is always before what they say
+static u32 next_order(void){
+	static u32 order = 0;
+	return __atomic_add_fetch(&order, 1, __ATOMIC_RELAXED);
+}
+
 ipc_cap_object_t *ipc_object_create(cap_id caps[2], process_t *proc[2]){
 	ipc_cap_object_t *ico = (ipc_cap_object_t *)mm_malloc(sizeof(ipc_cap_object_t));
 	if(ico == NULL){
@@ -67,6 +74,7 @@ ipc_mesg_t *ipc_object_close(ipc_cap_object_t *ico, int side){
 	ico->mesgs[side] = NULL;
 	ico->waiting[side] = 0;
 	ico->proc[side] = NULL;
+	ico->gone_order = next_order();
 	process_t *other = ico->proc[!side]; // (if it's gone, nothing is waiting for that end either)
 	if(other != NULL) process_grab(other); // (it could close its end as soon as this is unlocked)
 	lock_release(&ico->lock);
@@ -161,6 +169,7 @@ bool ipc_reply(cap_id cap, pointer message, size_t size, cap_id *transfer, size_
 		while(*last != NULL){
 			last = &(*last)->next;
 		}
+		im->order = next_order();
 		*last = im;
 		ico->waiting[!me] += mesg_size(size, transfer_max);
 		other = ico->proc[!me];
@@ -182,16 +191,28 @@ static bool has_news(const ipc_cap_object_t *ico, int me){
 	return ico->mesgs[me] != NULL || (ico->proc[!me] == NULL && !ico->told[me]);
 }
 
-// The first of our caps that has something to receive, or 0
+// The one of our caps that has the oldest thing to receive, or 0
 static cap_id ipc_find_data(void){
 	process_t *p = running_proc();
 	cap_id found = { 0 };
 	lock_grab(&p->caps->l);
-	for(u32 i = 0; i < p->caps->size && found.id == 0; i++){
+	u32 oldest = 0;
+	for(u32 i = 0; i < p->caps->size; i++){
 		cap_t *c = &p->caps->table[i];
-		if(c->kernel.type == ipc_cap_t && has_news(c->info.ico, ipc_object_end(c->info.ico, p, c->id))){
-			found = c->id;
+		if(c->kernel.type != ipc_cap_t){
+			continue;
 		}
+		ipc_cap_object_t *ico = c->info.ico;
+		lock_grab(&ico->lock); // (another thread could be receiving it)
+		int me = ipc_object_end(ico, p, c->id);
+		if(has_news(ico, me)){
+			u32 order = (ico->mesgs[me] != NULL) ? ico->mesgs[me]->order : ico->gone_order;
+			if(found.id == 0 || (s32)(order - oldest) < 0){ // (they can go around)
+				found = c->id;
+				oldest = order;
+			}
+		}
+		lock_release(&ico->lock);
 	}
 	lock_release(&p->caps->l);
 	return found;
