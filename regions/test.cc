@@ -44,7 +44,7 @@ static test_result mapping() {
 	check(references(page) == 1 && references(other) == 2);
 	check(hardware(as, at) == arch_region_page(other, false));
 	check(!region_fault(as, at, true));
-	region_unmap(as, at);
+	region_unmap(as, at, 1);
 	check(references(other) == 1 && region_used(as) == 0 && hardware(as, at) == 0);
 	check(region_map(as, at, page, MR_NEW));
 	region_free_address_space(as);
@@ -108,7 +108,7 @@ static test_result promises() {
 	check(!region_promise(as, at, mm_phys_unused() + 1, true) && mm_phys_promised() == 0);
 	check(region_promise(as, at, 10, true) && mm_phys_promised() == 10);
 	check(region_fault(as, at, true) && region_fault(as, at + PAGE_SIZE, false) && mm_phys_promised() == 8);
-	for (int i = 0; i < 5; i++) region_unmap(as, at + i * PAGE_SIZE);
+	region_unmap(as, at, 5);
 	check(mm_phys_promised() == 5 && region_used(as) == 0);
 	check(region_promise(as, at, 5, false) && mm_phys_promised() == 5); // (only the tables)
 	at += 20 * PAGE_SIZE; // (and some for later)
@@ -116,9 +116,17 @@ static test_result promises() {
 	region_later(as, at, 3);
 	check(mm_phys_promised() == 5 && region_used(as) == 0);
 	check(region_fault(as, at, true) && region_used(as) == PAGE_SIZE && mm_phys_promised() == 5);
-	region_unmap(as, at);
-	region_unmap(as, at + PAGE_SIZE);
+	region_unmap(as, at, 1);
+	region_unmap(as, at + PAGE_SIZE, 1);
 	check(mm_phys_promised() == 5 && region_used(as) == 0);
+	at += 20 * PAGE_SIZE;
+	check(region_promise(as, at, 70, true) && mm_phys_promised() == 75); // (more than are unmapped at once)
+	const u32 before = mm_phys_unused();
+	for (int i = 0; i < 70; i++) check(i == 40 || region_fault(as, at + i * PAGE_SIZE, true));
+	check(region_used(as) == 69 * PAGE_SIZE && mm_phys_promised() == 6 && mm_phys_unused() == before - 69);
+	region_unmap(as, at, 70);
+	check(region_used(as) == 0 && mm_phys_promised() == 5 && mm_phys_unused() == before);
+	for (int i = 0; i < 70; i++) check(hardware(as, at + i * PAGE_SIZE) == 0);
 	region_free_address_space(as);
 	check(mm_phys_promised() == 0);
 	return true;

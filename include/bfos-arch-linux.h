@@ -46,6 +46,7 @@ __C bool arch_cleanup(void);
 __C bool paging_map(pointer vaddr, pointer paddr, pointer flags);
 
 __C void paging_unmap(pointer addr);
+__C size_t paging_unmap_pages(pointer addr, size_t pages); // returns how many of them weren't mapped
 
 __C pointer paging_phys_addr(pointer vaddr);
 

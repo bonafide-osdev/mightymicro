@@ -169,6 +169,37 @@ void paging_unmap(pointer virt){
 	}
 }
 
+#define FLUSH_PAGES 32 // how many are unmapped before the other processors are told
+
+// (Telling them can take a long time, as each one has to answer. So it isn't for every page)
+size_t paging_unmap_pages(pointer virt, size_t pages){
+	size_t unused = 0;
+	while(pages > 0){
+		pointer old[FLUSH_PAGES], last = 0;
+		size_t count = 0;
+		lock_grab(&paging_lock);
+		for(; pages > 0 && count < FLUSH_PAGES; pages--, virt += PAGE_SIZE){
+			pointer *entry = has_table(virt, 1) ? page_entry(virt) : NULL;
+			if(entry == NULL || !(*entry & PRESENT)){
+				unused++;
+				continue;
+			}
+			old[count++] = *entry & PAGE_MASK;
+			*entry = 0;
+			resetpg(virt);
+			last = virt;
+		}
+		if(count > 0){
+			flush_others((count == 1) ? last : FLUSH_ALL);
+		}
+		lock_release(&paging_lock);
+		for(size_t i = 0; i < count; i++){ // (not until nothing can be using them)
+			mm_phys_free(old[i]);
+		}
+	}
+	return unused;
+}
+
 void paging_add_kernel(pointer *table, pointer phys){
 	// (it's the same in all of them)
 	const pointer *ours = get_entry(0, LEVELS);

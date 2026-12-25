@@ -250,21 +250,35 @@ bool region_map(mem_region *as, pointer virt, pointer phys, u32 flags){
 	return ok;
 }
 
-void region_unmap(mem_region *as, pointer virt){
+#define UNMAP_PAGES 32 // how many before the processors are told (see paging_unmap_pages)
+
+void region_unmap(mem_region *as, pointer virt, size_t pages){
 	lock_grab(&regions_lock);
-	mem_region *mr = find(as, virt, 1, false);
-	size_t i = INDEX(virt, 1);
-	pointer old = (mr == NULL) ? 0 : mr->pages[i];
-	if(old == MR_LATER){
-		mr->pages[i] = 0;
-	}else if(old != 0){
-		mr->pages[i] = 0;
-		mr->table[i] = 0;
-		paging_flush(virt);
-		mm_phys_free(old & PAGE_MASK);
-	}
-	if(needs_page(old)){
-		unpromise(promised_to(as, mr), 1);
+	while(pages > 0){
+		pointer unused[UNMAP_PAGES], last = 0;
+		size_t count = 0;
+		for(; pages > 0 && count < UNMAP_PAGES; pages--, virt += PAGE_SIZE){
+			mem_region *mr = find(as, virt, 1, false);
+			size_t i = INDEX(virt, 1);
+			pointer old = (mr == NULL) ? 0 : mr->pages[i];
+			if(old == MR_LATER){
+				mr->pages[i] = 0;
+			}else if(old != 0){
+				mr->pages[i] = 0;
+				mr->table[i] = 0;
+				unused[count++] = old & PAGE_MASK;
+				last = virt;
+			}
+			if(needs_page(old)){
+				unpromise(promised_to(as, mr), 1);
+			}
+		}
+		if(count > 0){
+			paging_flush((count == 1) ? last : FLUSH_ALL);
+		}
+		for(size_t i = 0; i < count; i++){ // (not until nothing can be using them)
+			mm_phys_free(unused[i]);
+		}
 	}
 	lock_release(&regions_lock);
 }

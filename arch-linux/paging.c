@@ -16,6 +16,18 @@ void paging_unmap(pointer addr){
 	(void)addr;
 }
 
+size_t paging_unmap_pages(pointer addr, size_t pages){
+	size_t unused = 0;
+	for(size_t i = 0; i < pages; i++){
+		if(paging_phys_addr(addr + i * PAGE_SIZE) == 0){
+			unused++;
+		}else{
+			paging_unmap(addr + i * PAGE_SIZE);
+		}
+	}
+	return unused;
+}
+
 pointer paging_phys_addr(pointer vaddr){
 	return vaddr;
 }

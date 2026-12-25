@@ -251,13 +251,7 @@ void mm_free(pointer address){
 	}
 	// (Whatever is mapped there isn't ours any more: it can be another process's
 	// page directory)
-	for(pointer i = first; i < last; i += PAGE_SIZE){
-		if(paging_phys_addr(i) != 0){
-			paging_unmap(i);
-		}else{
-			paging_unpromise(1); // (nothing used it)
-		}
-	}
+	paging_unpromise(paging_unmap_pages(first, (last - first) / PAGE_SIZE)); // (nothing used those)
 	lock_release(&vk_lock);
 }
 

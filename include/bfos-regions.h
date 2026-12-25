@@ -54,7 +54,7 @@ void region_later(mem_region *as, pointer virt, size_t pages);
 // Have the page at phys at virt, in place of what's there. (That's another reference to
 // it.) false: there's no memory
 bool region_map(mem_region *as, pointer virt, pointer phys, u32 flags);
-void region_unmap(mem_region *as, pointer virt);
+void region_unmap(mem_region *as, pointer virt, size_t pages);
 // Make sure that there's a page to read or write at an address: it can be a new one, or
 // a copy. false: there's no memory, or it isn't a program's address
 bool region_fault(mem_region *as, pointer virt, bool write);
