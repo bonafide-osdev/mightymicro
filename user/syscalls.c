@@ -105,6 +105,9 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 39: // process_exit ( )
 			process_kill(running_proc());
 			return false; // (it doesn't go back)
+		// (40 is for NPM)
+		case 41: // memory_unused ( )
+			return mm_phys_available();
 		default:
 			debug_printf("DIDNT understand system call %lu\n", id);
 			return false;

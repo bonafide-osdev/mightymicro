@@ -49,6 +49,13 @@ size_t mm_phys_promised(void){
 	return promised;
 }
 
+size_t mm_phys_available(void){
+	lock_grab(&phys_lock);
+	const size_t unused = mm_phys_unused(), taken = promised + reserve;
+	lock_release(&phys_lock);
+	return (unused > taken) ? unused - taken : 0;
+}
+
 bool mm_phys_promise(size_t pages){
 	lock_grab(&phys_lock);
 	size_t unused = mm_phys_unused();

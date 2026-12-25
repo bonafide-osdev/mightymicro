@@ -84,6 +84,7 @@ __C u32 mm_phys_reference(pointer page); // add another
 __C bool mm_phys_free(pointer page); // remove one: was it the last ?
 __C u32 mm_phys_refcount(pointer page);
 __C u32 mm_phys_unused(void); // how many are free
+__C size_t mm_phys_available(void); // and haven't been promised
 // Pages are found when they're first used, so they're promised before that. false: there
 // aren't that many. Whoever's promised one has to unpromise it when they get it, or won't
 __C bool mm_phys_promise(size_t pages);
