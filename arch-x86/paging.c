@@ -18,6 +18,20 @@
 // it's held, but not the other way around
 static lock_t paging_lock;
 
+pointer paging_not_code;
+
+// (32-bit entries have no room for that flag: it'd need PAE)
+void paging_init_cpu(void){
+#ifdef ARCH_AMD64
+	if(cpuid_check_extended_flag(20)){
+		u32 low, high;
+		__asm__ volatile("rdmsr" : "=a"(low), "=d"(high) : "c"(MSR_EFER));
+		__asm__ volatile("wrmsr" : : "a"(low | EFER_NXE), "d"(high), "c"(MSR_EFER));
+		paging_not_code = (pointer)1 << 63;
+	}
+#endif
+}
+
 // The entry for an address in the page table that it's in (so there has to be one)
 static inline pointer *page_entry(pointer virt){
 	return (pointer *)PAGE_TABLES + (virt & ADDRESS_MASK) / PAGE_SIZE;
@@ -276,6 +290,8 @@ void paging_fill(pointer page, const pointer *from){
 
 #define PF_WRITE 2 // (these are in its error code)
 #define PF_USER 4
+#define PF_PRESENT 1 // there's a page, but it can't be used like that
+#define PF_CODE 16 // it was to run what's there
 
 // Give one of the kernel's addresses a page. false if it can't have one
 static bool page_in(pointer addr, u32 error){
@@ -309,7 +325,9 @@ void pagefault_handler(arch_stack_t *stack){
 	pointer cr2 = read_cr2();
 	bool done;
 	if(cr2 >= system.u_virt_start && cr2 < system.u_virt_stop){
-		done = running_thread() != NULL && vus_fault(running_proc(), cr2, stack->error & PF_WRITE);
+		// (nothing makes a page that's there into code)
+		done = running_thread() != NULL && (stack->error & (PF_PRESENT | PF_CODE)) != (PF_PRESENT | PF_CODE) &&
+		       vus_fault(running_proc(), cr2, stack->error & PF_WRITE);
 	}else{
 		// (it can happen with this lock already: phys.c uses what's here too)
 		lock_grab(&paging_lock);

@@ -27,7 +27,8 @@ typedef struct mem_region_s {
 } mem_region;
 
 #define MR_WRITE 0x1
-#define MR_READ 0x2 // (they all have this)
+#define MR_READ 0x2 // (they all have this. What's in a page can be run if it has neither of the ones for writing:
+                    // so nothing can be both written and run)
 #define MR_COW 0x10 // copy on write: whoever writes to it gets a page of their own
 
 #define MR_LATER 0x40 // (this without a page) there's only a promise of one when it's first used, if there's memory

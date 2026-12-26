@@ -35,3 +35,18 @@ bool cpuid_check_flag(u8 id){
 	__asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx));
 	return (edx & (1u << id)) != 0;
 }
+
+// and one of those that AMD added ?
+bool cpuid_check_extended_flag(u8 id){
+	u32 eax = 0x80000000, ebx, ecx, edx;
+	if(!check_cpuid()){
+		return false;
+	}
+	__asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx));
+	if(eax < 0x80000001){ // (the last one it has)
+		return false;
+	}
+	eax = 0x80000001;
+	__asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx));
+	return (edx & (1u << id)) != 0;
+}

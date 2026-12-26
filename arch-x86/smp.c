@@ -48,6 +48,7 @@ static void __attribute__((noreturn)) smp_run(u32 id){
 	tss_init();
 	init_ap_idt();
 	fpu_init_cpu();
+	paging_init_cpu();
 	atomic_write(&online[id], 1);
 	write_cr3(read_cr3()); // (flush_others didn't tell it about anything before that)
 	atomic_inc(&ready);

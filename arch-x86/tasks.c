@@ -14,6 +14,7 @@ bool arch_task_init(void){
 	}
 #endif
 	if(!arch_int_init_mm() || !fpu_init()) return false;
+	paging_init_cpu();
 	smp_wait();
 	return true;
 }

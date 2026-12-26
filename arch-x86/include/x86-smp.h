@@ -5,6 +5,8 @@
 
 extern cpu_vars_t cpu_vars[]; // each one's
 #define MSR_GS_BASE 0xC0000101 // (AMD64) where gs is
+#define MSR_EFER 0xC0000080 // (AMD64) what's turned on
+#define EFER_NXE (1u << 11) // pages can have paging_not_code
 
 // Wait for the other processors to have got here from initldr. (They don't run any
 // threads until arch_start_cpus)

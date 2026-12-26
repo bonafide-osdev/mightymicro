@@ -39,10 +39,10 @@ static test_result mapping() {
 	check(region_map(as, at, page, MR_WRITE | MR_NEW));
 	check(references(page) == 2);
 	check(region_used(as) == PAGE_SIZE);
-	check(hardware(as, at) == arch_region_page(page, true));
+	check(hardware(as, at) == arch_region_page(page, true, false));
 	check(region_map(as, at, other, 0)); // (instead of that one)
 	check(references(page) == 1 && references(other) == 2);
-	check(hardware(as, at) == arch_region_page(other, false));
+	check(hardware(as, at) == arch_region_page(other, false, true));
 	check(!region_fault(as, at, true));
 	region_unmap(as, at, 1);
 	check(references(other) == 1 && region_used(as) == 0 && hardware(as, at) == 0);
@@ -83,12 +83,12 @@ static test_result copy_on_write() {
 	pointer read = region_grab(b, at, false);
 	check(read == page);
 	mm_phys_free(read);
-	check(hardware(b, at) == arch_region_page(page, false));
+	check(hardware(b, at) == arch_region_page(page, false, false));
 	pointer copy = region_grab(b, at, true); // (it's written to)
 	check(copy != page && references(page) == 2 && references(copy) == 2);
 	check(mm_phys_promised() == 0);
 	check(memcmp((void *)copy, (void *)page, PAGE_SIZE) == 0);
-	check(hardware(b, at) == arch_region_page(copy, true));
+	check(hardware(b, at) == arch_region_page(copy, true, false));
 	mm_phys_free(copy);
 	// If it's the only one that has it when it's written to, there's nothing to copy
 	check(region_map(b, at + PAGE_SIZE, page, MR_COW | MR_NEW));

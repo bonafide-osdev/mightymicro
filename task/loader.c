@@ -16,6 +16,7 @@ struct program_header {
 	pointer bss;
 	pointer end; // the end of the bss
 	pointer entry;
+	pointer data; // the first page that it writes to
 };
 
 #define PROGRAM_MAGIC 0x12345678
@@ -42,9 +43,11 @@ static pointer load_image(const struct program_header *image, size_t size){
 	debug_printf("\tBSS start = 0x%lx\n", image->bss);
 	debug_printf("\tBSS end = 0x%lx\n", image->end);
 	debug_printf("\tEntry point = 0x%lx\n", image->entry);
+	debug_printf("\tData start = 0x%lx\n", image->data);
 	if(image->start % PAGE_SIZE != 0 || image->edata <= image->start || image->edata - image->start > size ||
 	   image->bss < image->edata || image->end < image->bss ||
-	   image->entry < image->start || image->entry >= image->edata){
+	   image->data % PAGE_SIZE != 0 || image->data > image->edata ||
+	   image->entry < image->start || image->entry >= image->data){
 		debug_printf("\tIt doesn't make sense\n");
 		return 0;
 	}
@@ -54,6 +57,15 @@ static pointer load_image(const struct program_header *image, size_t size){
 		return 0;
 	}
 	memcpy((void *)image->start, image, image->edata - image->start);
+	// The code can't be written to from now on, as it can't be run until then
+	for(pointer page = image->start; page < image->data; page += PAGE_SIZE){
+		pointer phys = vus_grab(running_proc(), page, false);
+		bool ok = phys != 0 && vus_map(running_proc(), page, phys, MR_READ);
+		if(phys != 0) mm_phys_free(phys);
+		if(!ok){
+			return 0;
+		}
+	}
 	return image->entry;
 }
 

@@ -4,3 +4,4 @@
 // this code is covered by the BGL (BFOS Global License)
 
 bool cpuid_check_flag(u8 id); // does the processor have the feature that's bit 'id' of edx ?
+bool cpuid_check_extended_flag(u8 id); // the same for AMD's features

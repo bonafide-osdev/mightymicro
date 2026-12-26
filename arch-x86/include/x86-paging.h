@@ -44,6 +44,8 @@ static inline pointer read_cr3(void){
 
 // real C code (paging_map and so on are in bfos-arch-x86.h)
 bool paging_init(void);
+// Each processor needs this, before it runs programs
+void paging_init_cpu(void);
 // free the pages that initldr told us things in (how many were there ?)
 size_t paging_free_info(void);
 // update the access to a given page

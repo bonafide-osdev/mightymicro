@@ -16,6 +16,7 @@
 #endif
 #define WRITABLE 1
 #define PRESENT 2
+#define CODE 4 // (only for regions' tables)
 
 // Enough for the C library
 #define STACK_SIZE 0x10000
@@ -80,8 +81,8 @@ __C void paging_flush(pointer virt);
 static inline pointer arch_region_table(pointer phys){
 	return phys | PRESENT;
 }
-static inline pointer arch_region_page(pointer phys, bool writable){
-	return phys | (writable ? WRITABLE : 0) | PRESENT;
+static inline pointer arch_region_page(pointer phys, bool writable, bool code){
+	return phys | (writable ? WRITABLE : 0) | (code ? CODE : 0) | PRESENT;
 }
 
 struct process_s;
