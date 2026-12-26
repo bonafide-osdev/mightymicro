@@ -128,6 +128,9 @@ __C void switch_to_thread(struct thread_s * thread);
 // There's been a tick: only one processor gets it, so tell the others
 __C void arch_tick(void);
 
+// Have another processor look for something better to run
+__C void arch_wake_cpu(size_t cpu);
+
 // Have all the processors run threads (when they have none, they wait for one)
 __C bool arch_start_cpus(void);
 

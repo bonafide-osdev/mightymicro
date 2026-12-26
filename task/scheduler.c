@@ -140,14 +140,43 @@ void wait_on_locked(queue_t * queue)
 	yield_locked();
 }
 
+// Is this processor waiting for something to run ? (The queues are locked)
+static bool is_idle(const cpu_t * cpu)
+{
+	return cpu->idle != NULL && cpu->running == cpu->idle;
+}
+
+// A thread's ready to run. If that's on another processor's queue, wake that one if it's
+// waiting, or else any that is (which takes it): they'd only look at the next tick. If it's on
+// ours, this one usually waits for something soon, and that's quicker than moving it.
+// (The queues are locked)
+static void wake_for(const thread_t * thread)
+{
+	size_t waiting = system.cpu_c;
+	if (thread->affinity == &my_cpu->runnable_queue)
+		return;
+	for (size_t i = 0; i < system.cpu_c; i++) {
+		if (!is_idle(system.cpu[i]))
+			continue;
+		waiting = i;
+		if (thread->affinity == &system.cpu[i]->runnable_queue)
+			break;
+	}
+	if (waiting < system.cpu_c)
+		arch_wake_cpu(waiting);
+}
+
 void reschedule_thread(thread_t * thread)
 {
-	add_thread(thread, thread->affinity);
+	reschedule_thread_with_priority(thread, thread->process->priority);
 }
 
 void reschedule_thread_with_priority(thread_t * thread, u32 priority)
 {
+	lock_queues();
 	add_thread_with_priority(thread, thread->affinity, priority);
+	wake_for(thread);
+	unlock_queues();
 }
 
 void scheduler_pause(thread_t * thread)

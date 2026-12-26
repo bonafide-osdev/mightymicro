@@ -98,6 +98,7 @@ extern __thread struct cpu_s *my_cpu;
 extern __thread unsigned int my_cpu_id;
 
 static inline void arch_tick(void){}
+static inline void arch_wake_cpu(size_t cpu){ (void)cpu; }
 
 // (there's one processor, and it's running)
 static inline bool arch_start_cpus(void){ return true; }

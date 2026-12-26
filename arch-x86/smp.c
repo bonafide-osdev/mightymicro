@@ -103,12 +103,16 @@ bool arch_start_cpus(void){
 	return true;
 }
 
+void arch_wake_cpu(size_t cpu){
+	if(cpu != my_cpu_id && atomic_read(&online[cpu])){
+		send_ipi(system.cpu[cpu]->apic_id, 0, RESCHEDULE_INT);
+	}
+}
+
 // Have the other processors look for something better to run
 void arch_tick(void){
 	for(size_t i = 0; i < system.cpu_c; i++){
-		if(i != my_cpu_id && atomic_read(&online[i])){
-			send_ipi(system.cpu[i]->apic_id, 0, RESCHEDULE_INT);
-		}
+		arch_wake_cpu(i);
 	}
 }
 
