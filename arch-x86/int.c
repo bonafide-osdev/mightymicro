@@ -95,6 +95,7 @@ static kernel_irq_handler irq_handlers[IRQS];
 // (the queues' lock is for these too)
 static queue_t irq_queue[IRQS]; // what's waiting for each one
 static bool irq_missed[IRQS]; // there's been one, when nothing was
+static bool irq_wanted[IRQS]; // something has waited for it before
 
 bool set_kernel_irq(u8 irq, kernel_irq_handler handler){
 	if(irq >= IRQS) return false;
@@ -106,6 +107,7 @@ bool wait_irq(pointer irq){
 	if(irq == 0 || irq >= IRQS) return false; // (0's the kernel's)
 	lock_queues();
 	bool on = int_on(irq);
+	irq_wanted[irq] = true;
 	if(!on || irq_missed[irq]){
 		irq_missed[irq] = false;
 		unlock_queues();
@@ -119,7 +121,7 @@ static void irq_handler(u8 irq){
 	if(irq_handlers[irq] == NULL){
 		lock_queues();
 		thread_t *t = pick_thread(&irq_queue[irq]);
-		bool missed = (t == NULL);
+		bool missed = (t == NULL), wanted = irq_wanted[irq];
 		if(missed || irq_is_level(irq)){
 			// It's off until something waits for it again, as a device can keep
 			// asking until it's dealt with. (The ioapic forgets those that come
@@ -131,7 +133,9 @@ static void irq_handler(u8 irq){
 			reschedule_thread_with_priority(t, finished_yesterday);
 		}
 		unlock_queues();
-		if(missed) debug_printf("Got IRQ %i\n", irq);
+		// (A driver that's busy with the last one will ask again: a keyboard's arrow keys send
+		// two codes, for one)
+		if(!wanted) debug_printf("Got IRQ %i, which nothing has waited for\n", irq);
 	}
 	eoi(); // (before the handler, as that can switch threads)
 	if(irq_handlers[irq] != NULL){
