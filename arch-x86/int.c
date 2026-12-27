@@ -82,15 +82,18 @@ void eoi(void){
 	}
 }
 
+// (one that's a message doesn't have a wire to turn off, but the device only sends each one once)
 bool int_on(u8 irq){
+	if(irq >= WIRED_IRQS) return isapic;
 	return (isapic) ? ioapic_enable_irq(irq) : pic_enable_irq(irq);
 }
 
 bool int_off(u8 irq){
+	if(irq >= WIRED_IRQS) return isapic;
 	return (isapic) ? ioapic_disable_irq(irq) : pic_disable_irq(irq);
 }
 
-#define IRQS 16
+#define IRQS (WIRED_IRQS + MESSAGE_IRQS)
 static kernel_irq_handler irq_handlers[IRQS];
 // (the queues' lock is for these too)
 static queue_t irq_queue[IRQS]; // what's waiting for each one
@@ -117,11 +120,20 @@ bool wait_irq(pointer irq){
 	return true;
 }
 
+#define MESSAGE_ADDRESS 0xFEE00000 // (whichever address the apic's registers have been moved to)
+
+bool irq_message(pointer irq, struct irq_msg *message){
+	if(!isapic || irq < WIRED_IRQS || irq >= IRQS) return false;
+	// (to the boot processor, as all of the others are)
+	*message = (struct irq_msg){ .address = MESSAGE_ADDRESS | (system.cpu[0]->apic_id << 12), .data = MESSAGE_INT + irq - WIRED_IRQS };
+	return true;
+}
+
 static void irq_handler(u8 irq){
 	if(irq_handlers[irq] == NULL){
 		lock_queues();
 		thread_t *t = pick_thread(&irq_queue[irq]);
-		bool missed = (t == NULL), wanted = irq_wanted[irq];
+		bool missed = (t == NULL), wanted = irq_wanted[irq] || irq_missed[irq]; // (say so once)
 		if(missed || irq_is_level(irq)){
 			// It's off until something waits for it again, as a device can keep
 			// asking until it's dealt with. (The ioapic forgets those that come
@@ -158,8 +170,12 @@ void program_fault(arch_stack_t *stack){
 }
 
 static void handle_interrupt(arch_stack_t *stack) {
-	if(stack->interrupt >= 0x20 && stack->interrupt < 0x20 + IRQS){
+	if(stack->interrupt >= 0x20 && stack->interrupt < 0x20 + WIRED_IRQS){
 		irq_handler(stack->interrupt - 0x20);
+		return;
+	}
+	if(stack->interrupt >= MESSAGE_INT && stack->interrupt < MESSAGE_INT + MESSAGE_IRQS){
+		irq_handler(stack->interrupt - MESSAGE_INT + WIRED_IRQS);
 		return;
 	}
 	if(stack->interrupt >= SYSCALL_INT && stack->interrupt < SYSCALL_INT + SYSCALLS){

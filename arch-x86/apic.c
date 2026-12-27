@@ -59,6 +59,9 @@ bool __attribute__((section("init"))) apic_init(void){
 	idt_enable_kernel_mode(APIC_LINT1_INT);
 	idt_enable_kernel_mode(APIC_ERROR_INT);
 	idt_enable_kernel_mode(APIC_SPURIOUS_INT);
+	for(int i = 0; i < MESSAGE_IRQS; i++){
+		idt_enable_kernel_mode(MESSAGE_INT + i);
+	}
 	if(system.arch.ioapic_addr != 0){
 		system.arch.ioapic_addr = map_chip(system.arch.ioapic_addr);
 		if(system.arch.ioapic_addr == 0) return false;

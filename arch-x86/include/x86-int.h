@@ -10,6 +10,7 @@ void program_fault(arch_stack_t *stack); // end the program that did something w
 
 #define SYSCALL_INT 0x40 // the interrupts from here on are system calls
 #define SYSCALLS 64
+#define MESSAGE_INT 0x90 // and these are the IRQs that don't have a wire
 
 // Say that an interrupt has been dealt with
 void eoi(void);

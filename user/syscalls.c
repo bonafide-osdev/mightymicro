@@ -108,6 +108,8 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		// (40 is for NPM)
 		case 41: // memory_unused ( )
 			return mm_phys_available();
+		case 42: // irq_message ( irq , message )
+			return check_addr(b, sizeof(struct irq_msg)) && irq_message(a, (struct irq_msg *)b);
 		default:
 			debug_printf("DIDNT understand system call %lu\n", id);
 			return false;
