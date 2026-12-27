@@ -64,6 +64,16 @@ typedef struct thread_s {
 	arch_thread_t arch;
 } thread_t;
 
+// Memory that a driver has told a device about. The device can still write to it after the driver
+// has crashed, so nothing else gets it until whoever has a cap for the process lets go of that: by
+// then they've stopped the device
+typedef struct device_memory_s {
+	struct device_memory_s *next;
+	pointer address; // where the process has it
+	pointer start; // and where it really is
+	size_t size;
+} device_memory;
+
 typedef struct process_s {
 	atomic_t users; // its threads, and the caps for it: it ends when there are none
 	atomic_t refs; // what's looking at this: it's freed when there are none
@@ -80,6 +90,7 @@ typedef struct process_s {
 	u32 shared[64]; // which page tables it shares with other processes (a bit for each)
 	lock_t vmc_lock;
 	cap_table_t *caps;
+	struct device_memory_s *device_memory; // what it has asked for with phys_grab_range (vmc_lock is for this)
 
 	// Its threads that are waiting to receive something, and how many times they've
 	// been told to look (the queues' lock is for these).
@@ -171,6 +182,10 @@ __C void collector_add_process(process_t *p);
 // its caps are closed and its memory's freed
 __C void thread_destroy(thread_t *t);
 __C void process_end(process_t *p);
+// Keep these pages (each has a reference, for this) until the process is destroyed, or it frees all of them
+// at once. false: there's no memory to remember them with
+__C bool process_keep(process_t *p, pointer address, pointer start, size_t size);
+__C void process_unkeep(process_t *p, pointer address, size_t size); // (with vmc_lock) it has freed this
 __C void process_destroy(process_t *p); // (nothing can be using it)
 // End all of a program's threads. Each one ends itself, once it's finished whatever it's doing in
 // the kernel. (One that's running on another processor does at that one's next tick)

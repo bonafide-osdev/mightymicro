@@ -41,6 +41,10 @@ u32 mm_phys_refcount(pointer page){
 	return *(volatile u32 *)&phys_refcounter[page / PAGE_SIZE] & ~NOT_RAM;
 }
 
+bool mm_phys_is_ram(pointer page){
+	return (*(volatile u32 *)&phys_refcounter[page / PAGE_SIZE] & NOT_RAM) == 0;
+}
+
 u32 mm_phys_unused(void){
 	return (stack_end - (pointer)phys_stack) / sizeof(*phys_stack);
 }

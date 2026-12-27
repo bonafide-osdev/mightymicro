@@ -96,6 +96,7 @@ __C bool paging_promise(size_t pages);
 __C void paging_unpromise(size_t pages);
 // Get these pages, with a reference to each
 __C bool mm_phys_grab_range(pointer start, size_t size);
+__C bool mm_phys_is_ram(pointer page); // (one that something has. The rest are devices')
 
 // What regions (see bfos-regions.h) are made with:
 // A page of the kernel's, with 0s in it, and where that is. mm_free it (0: there's no memory)

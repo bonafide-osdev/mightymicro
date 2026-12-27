@@ -34,6 +34,7 @@ process_t *process_create(const char *description){
 	memset((void *)p->vmc_page, 0, map_size);
 	memset(p->shared, 0, sizeof(p->shared));
 	lock_init(&p->vmc_lock);
+	p->device_memory = NULL;
 	p->ipc_queue.heap = NULL;
 	p->ipc_wakes = 0;
 	p->users = 1;
@@ -69,6 +70,35 @@ void process_grab(process_t *p){
 void process_release(process_t *p){
 	if(atomic_dec(&p->refs) == 0){
 		collector_add_process(p);
+	}
+}
+
+bool process_keep(process_t *p, pointer address, pointer start, size_t size){
+	device_memory *d = (device_memory *)mm_malloc(sizeof(device_memory));
+	if(d == NULL) return false;
+	*d = (device_memory){ .address = address, .start = start, .size = size };
+	lock_grab(&p->vmc_lock);
+	d->next = p->device_memory;
+	p->device_memory = d;
+	lock_release(&p->vmc_lock);
+	return true;
+}
+
+static void free_first(device_memory **from){
+	device_memory *d = *from;
+	*from = d->next;
+	for(size_t i = 0; i < d->size; i += PAGE_SIZE){
+		mm_phys_free(d->start + i);
+	}
+	mm_free((pointer)d);
+}
+
+void process_unkeep(process_t *p, pointer address, size_t size){
+	for(device_memory **d = &p->device_memory; *d != NULL; d = &(*d)->next){
+		if((*d)->address == address && (*d)->size == size){
+			free_first(d);
+			return;
+		}
 	}
 }
 
@@ -112,6 +142,9 @@ void process_kill(process_t *p){
 
 void process_destroy(process_t *p){
 	region_free_address_space(p->address_space); // (another process can have mapped something since it ended)
+	while(p->device_memory != NULL){ // (nothing looks after a device for it now)
+		free_first(&p->device_memory);
+	}
 	lock_grab(&system.process_l);
 	if(p->next) p->next->prev = p->prev;
 	if(p->prev){

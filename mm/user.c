@@ -178,6 +178,7 @@ bool vus_free(pointer address, size_t size){
 	}
 	region_unmap(p->address_space, system.u_virt_start + page * PAGE_SIZE, count); // (so it's 0 the next time)
 	set_pages(p, page, count, false);
+	process_unkeep(p, address, size);
 	lock_release(&p->vmc_lock);
 	return true;
 }

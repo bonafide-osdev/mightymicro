@@ -98,10 +98,14 @@ pointer phys_grab_range(pointer start, size_t size){
 		vus_free_space(address, size);
 		return 0;
 	}
+	// (it could be a device's own memory, which nobody else would be given anyway)
+	const bool keep = mm_phys_is_ram(start) && process_keep(running_proc(), address, start, size);
 	for(size_t i = 0; i < size; i += PAGE_SIZE){
 		bool ok = region_map(running_proc()->address_space, address + i, start + i, MR_WRITE | MR_NEW);
 		assert(ok); // (the tables are there already)
-		mm_phys_free(start + i); // (the region keeps it now)
+		if(!keep){
+			mm_phys_free(start + i); // (the region keeps it now)
+		}
 	}
 	return address;
 }
