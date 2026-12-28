@@ -23,6 +23,7 @@ cap_id thread_create(pointer start, pointer stack);
 cap_id us_process_create(bool force_local, pointer machine_type, size_t mt_size);
 bool process_map(cap_id cap, pointer start, pointer lstart, size_t size, bool read_only);
 bool us_process_kill(cap_id cap);
+bool process_allow(cap_id cap, pointer rights); // (process_rights)
 bool virt_copy(pointer vto, pointer vfrom, size_t size);
 bool process_thread_create(cap_id cap, pointer start, pointer stack);
 

@@ -21,7 +21,9 @@ void tss_init(void){
 #ifdef ARCH_x86
 	t->ss0 = 0x10;
 #endif
-	t->IO_map = sizeof(tss_t); // (there isn't one)
+	t->IO_map = __builtin_offsetof(tss_t, ports);
+	memset(t->ports, 0xFF, sizeof(t->ports));
+	t->ports[DEBUG_PORT / 8] &= ~(1 << DEBUG_PORT % 8);
 
 	gdt_descriptor *d = &my_gdt()[GDT_TSS];
 	d->limit1 = sizeof(tss_t) - 1;

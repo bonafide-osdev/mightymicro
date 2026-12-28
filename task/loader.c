@@ -100,6 +100,7 @@ bool start_loader(void){
 	process_t *p = process_create("loader");
 	if(p == NULL) return false;
 	p->priority = finished_soon; // (like the programs it starts)
+	p->rights = right_all;
 	pointer stack = mm_valloc(STACK_SIZE);
 	thread_t *t = (stack == 0) ? NULL : kernel_thread_create(p, load, stack, STACK_SIZE);
 	if(t != NULL) reschedule_thread(t);
