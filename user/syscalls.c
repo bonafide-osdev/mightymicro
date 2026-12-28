@@ -12,6 +12,10 @@ static bool check_caps(pointer address, pointer count){
 	return count == 0 || (count <= IPC_SIZE / sizeof(cap_id) && check_addr(address, count * sizeof(cap_id)));
 }
 
+static bool allowed(enum process_rights right){
+	return (running_proc()->rights & right) != 0;
+}
+
 pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, pointer e){
 	cap_id cap = { a };
 	switch(id){
@@ -20,13 +24,13 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 1: // bunalloc ( address , size )
 			return check_addr(a, b) && vus_free(a, b);
 		case 2: // palloc ( address , size )
-			return phys_grab_range(a, b);
+			return allowed(right_hardware) ? phys_grab_range(a, b) : 0;
 		case 3: // virt_copy ( src , dest , size )
 			return check_addr(a, c) && check_addr(b, c) && virt_copy(b, a, c);
 		case 4: // get_module_name ( index , name , name_length , module_size )
-			return check_addr(b, c) && check_addr(d, sizeof(size_t)) && module_details(a, b, c, d);
+			return allowed(right_modules) && check_addr(b, c) && check_addr(d, sizeof(size_t)) && module_details(a, b, c, d);
 		case 5: // map_module ( index , address , size )
-			return check_addr(b, c) && module_map(a, b, c);
+			return allowed(right_modules) && check_addr(b, c) && module_map(a, b, c);
 		case 6: // create_cap ( cap , caps , type )
 			return check_addr(b, sizeof(cap_id[2])) && c == ipc_cap_t && cap_create_us(cap, b, ipc_cap_t, 0);
 		case 7: // give_cap ( cap , donation )
@@ -76,7 +80,7 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			return check_addr(b, 1) && (c == 0 || check_addr(c - 1, 1)) && process_thread_create(cap, b, c);
 		// (26 and 27 are grab_ioports and release_ioports ( start , size ))
 		case 28: // wait_irq ( irq )
-			return wait_irq(a);
+			return allowed(right_hardware) && wait_irq(a);
 		case 29: // get_time ( time )
 			if(!check_addr(a, sizeof(time_t))) return false;
 			*(time_t *)a = get_time();
@@ -109,7 +113,9 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 41: // memory_unused ( )
 			return mm_phys_available();
 		case 42: // irq_message ( irq , message )
-			return check_addr(b, sizeof(struct irq_msg)) && irq_message(a, (struct irq_msg *)b);
+			return allowed(right_hardware) && check_addr(b, sizeof(struct irq_msg)) && irq_message(a, (struct irq_msg *)b);
+		case 43: // process_allow ( cap , rights )
+			return process_allow(cap, b);
 		default:
 			debug_printf("DIDNT understand system call %lu\n", id);
 			return false;

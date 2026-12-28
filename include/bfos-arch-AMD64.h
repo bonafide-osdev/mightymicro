@@ -59,6 +59,10 @@ typedef struct arch_stack_s {
 	u64 ss;
 } arch_stack_t;
 
+// Programs print to this I/O port, which only bochs and qemu have
+#define DEBUG_PORT 0xE9
+#define TSS_PORTS (DEBUG_PORT / 8 + 2) // (the last byte has to be all 1s)
+
 typedef struct tss_s {
 	u32 ign0;
 	u64 sp0;
@@ -68,7 +72,8 @@ typedef struct tss_s {
 	u64 ist[7];
 	u64 ign2;
 	u16 ign3;
-	u16 IO_map;
+	u16 IO_map; // where ports is
+	u8 ports[TSS_PORTS]; // a bit for each I/O port: 0 is that any program can use it. (After the end is none of them)
 } __attribute__((packed)) tss_t;
 
 #include "bfos-arch-pc.h"

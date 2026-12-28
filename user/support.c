@@ -79,6 +79,23 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack){
 	return thread.id != 0;
 }
 
+// Let a process do some of what this one can (so whoever makes one decides, and nobody can get more than they have). It
+// can't have started yet: a thread keeps what it's made with
+bool process_allow(cap_id cap, pointer rights){
+	process_t *p = cap_find_process(cap);
+	if(p == NULL){
+		return false;
+	}
+	lock_grab(&system.process_l);
+	const bool ok = p->thread == NULL && (rights & ~(pointer)running_proc()->rights) == 0;
+	if(ok){
+		p->rights |= rights;
+	}
+	lock_release(&system.process_l);
+	process_unuse(p);
+	return ok;
+}
+
 bool us_process_kill(cap_id cap){
 	process_t *p = cap_find_process(cap);
 	if(p == NULL){

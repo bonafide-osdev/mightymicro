@@ -85,7 +85,8 @@ bool arch_user_thread_create(struct thread_s * thread, pointer start,
 	// (what iret takes: on AMD64 its stack's aligned to 16 bytes here)
 	stack_top[-1] = 0x23; // ss
 	stack_top[-2] = user_stack; // sp
-	stack_top[-3] = 0x3202; // flags: interrupts are on, and it can use the I/O ports
+	// flags: interrupts are on, and 0x3000 lets it use the I/O ports (and turn interrupts off)
+	stack_top[-3] = 0x202 | ((thread->process->rights & right_hardware) ? 0x3000 : 0);
 	stack_top[-4] = 0x1B; // cs
 	stack_top[-5] = start;
 	thread->arch.fpuser = false;

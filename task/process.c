@@ -17,6 +17,7 @@ process_t *process_create(const char *description){
 	process_t *p = (process_t *)mm_malloc(sizeof(process_t));
 	if(p == NULL) return NULL;
 	p->priority = finished_soon; // my priority
+	p->rights = 0;
 	p->thread = NULL; // my threads
 	size_t map_size = (system.u_virt_stop - system.u_virt_start) / PAGE_SIZE / 8; // (a bit for each page)
 	p->vmc_page = mm_valloc(map_size); // setup a virtual memory map

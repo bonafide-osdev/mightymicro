@@ -74,6 +74,14 @@ typedef struct device_memory_s {
 	size_t size;
 } device_memory;
 
+// What a process can be allowed to do. (The loader can do all of it, and gives the drivers what they need)
+enum process_rights {
+	right_hardware = 1, // use physical memory, I/O ports and IRQs
+	right_modules = 2, // read what the boot loader loaded
+	right_machines = 4, // connect this machine to others (only NPM can)
+	right_all = 7
+};
+
 typedef struct process_s {
 	atomic_t users; // its threads, and the caps for it: it ends when there are none
 	atomic_t refs; // what's looking at this: it's freed when there are none
@@ -84,6 +92,7 @@ typedef struct process_s {
 	struct process_s * next_unused; // (for the collector)
 
 	enum proc_priority priority; // my priority
+	u32 rights; // what I can do (process_rights): it's the same from when I have a thread
 	mem_region *address_space; // my address space
 	thread_t *thread; // my threads
 	pointer vmc_page; // page which contains the virtual memory usage map
