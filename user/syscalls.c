@@ -100,7 +100,7 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 32: // get_thread_data ( )
 			return running_thread()->data;
 		case 33: // debug_char ( c )
-			debug_char((char)a);
+			process_print(running_proc(), (char)a);
 			return true;
 		case 34: // net_connect ( )
 			return 0; // (only NPM can use other machines: 35 to 37 are for that too)

@@ -13,6 +13,23 @@ void set_description(process_t *p, const char *description){
 	memset(&p->description[i], 0, sizeof(p->description) - i);
 }
 
+// (print_lock's held)
+static void print_line(process_t *p){
+	for(size_t i = 0; i < p->line_length; i++){
+		debug_char(p->line[i]);
+	}
+	p->line_length = 0;
+}
+
+void process_print(process_t *p, char c){
+	lock_grab(&print_lock);
+	p->line[p->line_length++] = c;
+	if(c == '\n' || p->line_length == PROCESS_LINE_LENGTH){
+		print_line(p);
+	}
+	lock_release(&print_lock);
+}
+
 process_t *process_create(const char *description){
 	process_t *p = (process_t *)mm_malloc(sizeof(process_t));
 	if(p == NULL) return NULL;
@@ -36,6 +53,7 @@ process_t *process_create(const char *description){
 	memset(p->shared, 0, sizeof(p->shared));
 	lock_init(&p->vmc_lock);
 	p->device_memory = NULL;
+	p->line_length = 0;
 	p->ipc_queue.heap = NULL;
 	p->ipc_wakes = 0;
 	p->users = 1;
@@ -110,6 +128,9 @@ void process_end(process_t *p){
 	cap_delete_all(p); // (whatever was talking to it finds out)
 	vus_empty(p);
 	ipc_process_ended(p);
+	lock_grab(&print_lock);
+	print_line(p); // (it might not have finished its last one)
+	lock_release(&print_lock);
 }
 
 // Is this thread waiting for something, other than its turn ? (The queues are locked)

@@ -110,6 +110,11 @@ typedef struct process_s {
 	#define PROCESS_DESCRIPTION_LENGTH 63
 	char description[PROCESS_DESCRIPTION_LENGTH + 1];
 
+	// The line that it's printing, until all of that's there. (print_lock is for these)
+	#define PROCESS_LINE_LENGTH 128
+	char line[PROCESS_LINE_LENGTH];
+	size_t line_length;
+
 	// This process's place in the list of processes.
 	struct process_s * next, * prev;
 } process_t;
@@ -163,6 +168,7 @@ extern process_t * kernel_process;
 // The description is for debugging (it can be NULL).
 // The caller's using it, until it calls process_unuse.
 __C process_t *process_create(const char *description);
+__C void process_print(process_t *p, char c); // once there's all of a line
 
 // Something new uses a process (that something is using already), or doesn't any
 // more. The collector ends one that nothing uses.
