@@ -104,5 +104,7 @@ static inline void arch_wake_cpu(size_t cpu){ (void)cpu; }
 // (there's one processor, and it's running)
 static inline bool arch_start_cpus(void){ return true; }
 
+static inline void debug_char(char c){ putchar(c); }
+
 // There's nothing left to run
 __C void arch_no_threads(void) __attribute__((noreturn));
