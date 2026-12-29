@@ -106,7 +106,7 @@ bool us_process_kill(cap_id cap){
 	return true;
 }
 
-pointer phys_grab_range(pointer start, size_t size){
+pointer phys_grab_range(pointer start, size_t size, bool combining){
 	pointer address = vus_alloc_space(size);
 	if(address == 0){
 		return 0;
@@ -117,8 +117,9 @@ pointer phys_grab_range(pointer start, size_t size){
 	}
 	// (it could be a device's own memory, which nobody else would be given anyway)
 	const bool keep = mm_phys_is_ram(start) && process_keep(running_proc(), address, start, size);
+	const u32 flags = MR_WRITE | MR_NEW | (combining ? MR_COMBINING : 0);
 	for(size_t i = 0; i < size; i += PAGE_SIZE){
-		bool ok = region_map(running_proc()->address_space, address + i, start + i, MR_WRITE | MR_NEW);
+		bool ok = region_map(running_proc()->address_space, address + i, start + i, flags);
 		assert(ok); // (the tables are there already)
 		if(!keep){
 			mm_phys_free(start + i); // (the region keeps it now)

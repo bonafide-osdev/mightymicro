@@ -16,7 +16,7 @@ bool module_map(pointer index, pointer vaddr, size_t size);
 
 // Particular physical memory, such as a device's. Returns where it is (0: something
 // else has it)
-pointer phys_grab_range(pointer start, size_t size);
+pointer phys_grab_range(pointer start, size_t size, bool combining);
 
 // (these are 0 if it can't be made)
 cap_id thread_create(pointer start, pointer stack);

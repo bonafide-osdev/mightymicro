@@ -124,7 +124,8 @@ static bool map(mem_region *as, pointer virt, pointer phys, u32 flags){
 	}
 	mm_phys_reference(phys);
 	mr->pages[i] = phys | flags;
-	mr->table[i] = arch_region_page(phys, (flags & MR_WRITE) && !(flags & MR_COW), !(flags & (MR_WRITE | MR_COW)));
+	mr->table[i] = arch_region_page(phys, (flags & MR_WRITE) && !(flags & MR_COW), !(flags & (MR_WRITE | MR_COW))) |
+		((flags & MR_COMBINING) ? paging_combining : 0);
 	if(old != 0){ // (not until nothing can be using it)
 		paging_flush(virt);
 		mm_phys_free(old & PAGE_MASK);

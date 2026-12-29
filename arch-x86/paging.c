@@ -19,9 +19,20 @@
 static lock_t paging_lock;
 
 pointer paging_not_code;
+pointer paging_combining;
+
+#define WRITE_THROUGH 8 // (a page's flag, which is the second thing in MSR_PAT. Nothing else uses it)
+#define PAT_SECOND 0xFF00
+#define PAT_COMBINING 0x0100 // (what that is once it's been changed)
 
 // (32-bit entries have no room for that flag: it'd need PAE)
 void paging_init_cpu(void){
+	if(cpuid_check_flag(16)){
+		u32 low, high;
+		__asm__ volatile("rdmsr" : "=a"(low), "=d"(high) : "c"(MSR_PAT));
+		__asm__ volatile("wrmsr" : : "a"((low & ~PAT_SECOND) | PAT_COMBINING), "d"(high), "c"(MSR_PAT));
+		paging_combining = WRITE_THROUGH;
+	}
 #ifdef ARCH_AMD64
 	if(cpuid_check_extended_flag(20)){
 		u32 low, high;
