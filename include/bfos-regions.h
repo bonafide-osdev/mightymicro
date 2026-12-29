@@ -31,6 +31,8 @@ typedef struct mem_region_s {
                     // so nothing can be both written and run)
 #define MR_COW 0x10 // copy on write: whoever writes to it gets a page of their own
 
+#define MR_COMBINING 0x80 // (a screen's memory) what's written can wait, to go with what's next to it
+
 #define MR_LATER 0x40 // (this without a page) there's only a promise of one when it's first used, if there's memory
 #define MR_NEW 0x20 // (only for region_map) nothing's there, and no page has been promised for it
 

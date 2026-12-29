@@ -81,6 +81,7 @@ __C void paging_flush(pointer virt);
 static inline pointer arch_region_table(pointer phys){
 	return phys | PRESENT;
 }
+#define paging_combining 0
 static inline pointer arch_region_page(pointer phys, bool writable, bool code){
 	return phys | (writable ? WRITABLE : 0) | (code ? CODE : 0) | PRESENT;
 }

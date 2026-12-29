@@ -113,6 +113,7 @@ __C void paging_flush(pointer virt);
 static inline pointer arch_region_table(pointer phys){
 	return phys | USER_MODE | WRITABLE | PRESENT;
 }
+extern pointer paging_combining; // the flag for MR_COMBINING (0: this processor can't do that)
 extern pointer paging_not_code; // the flag for a page that can't be run (0: this processor doesn't have one)
 static inline pointer arch_region_page(pointer phys, bool writable, bool code){
 	return phys | USER_MODE | (writable ? WRITABLE : 0) | (code ? 0 : paging_not_code) | PRESENT;
