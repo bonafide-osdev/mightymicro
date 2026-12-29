@@ -1,6 +1,6 @@
 //              ---- bfos-regions.h ----
 // this source code (making up part of the MM kernel)
-// is copyright 2008 ScottNZ LTD, ALL RIGHTS RESERVED
+// is copyright 2008 Scott Parlane, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
 // What a program's memory is made of. An address space is a tree of regions, with the
