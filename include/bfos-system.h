@@ -1,6 +1,6 @@
 //              ---- bfos-system.h ----
 // this source code (making up part of the MM kernel)
-// is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// is copyright 2006 Scott Parlane, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
 __C bool system_init(void);

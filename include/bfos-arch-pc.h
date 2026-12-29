@@ -1,6 +1,6 @@
 //              ---- bfos-arch-pc.h ----
 // this source code (making up part of the MM kernel)
-// is copyright 2006 ScottNZ LTD, ALL RIGHTS RESERVED
+// is copyright 2006 Scott Parlane, ALL RIGHTS RESERVED
 // this code is covered by the BGL (BFOS Global License)
 
 // The same for x86 and AMD64: each one's own header is before this
