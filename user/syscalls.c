@@ -109,7 +109,8 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 		case 39: // process_exit ( )
 			process_kill(running_proc());
 			return false; // (it doesn't go back)
-		// (40 is for NPM)
+		case 40: // process_move ( cap , machine )
+			return 0; // (so is this)
 		case 41: // memory_unused ( )
 			return mm_phys_available();
 		case 42: // irq_message ( irq , message )
