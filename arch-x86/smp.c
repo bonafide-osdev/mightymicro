@@ -112,6 +112,7 @@ void arch_wake_cpu(size_t cpu){
 
 // Have the other processors look for something better to run
 void arch_tick(void){
+	irq_tick();
 	for(size_t i = 0; i < system.cpu_c; i++){
 		arch_wake_cpu(i);
 	}

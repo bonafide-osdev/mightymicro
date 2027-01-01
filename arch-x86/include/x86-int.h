@@ -120,6 +120,7 @@ struct ioapic_route_s {
 
 typedef struct ioapic_route_s ioapic_route_t;
 
+void irq_tick(void); // let those that had happened too often happen again
 bool irq_is_level(u8 irq); // a device asks for it until it's dealt with
 bool ioapic_enable(void);
 bool ioapic_enable_irq(u8 irq);
