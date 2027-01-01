@@ -220,6 +220,9 @@ static void handle_interrupt(arch_stack_t *stack) {
 		return;
 	}
 	switch(stack->interrupt){
+		case CLOCK_INT:
+			irq_handler(0);
+			return;
 		case 0x2:
 			if(!flush_handler()){
 				break; // (something's wrong with the hardware)

@@ -38,8 +38,8 @@ bool __attribute__((section("init"))) ioapic_enable(void){
 	for(i = 0; i < 16; i++){ // now lets turn everything off (for now)
 		if(i != 0 && irq_redirect[i] == irq_redirect[0]) continue; // (the timer took its pin)
 		route.lower.bitfield.trigger = irq_is_level(i);
-		route.lower.bitfield.vector = 0x20 + i; // remap it to where the pic would send it normally
-		idt_enable_kernel_mode(0x20 + i);	
+		route.lower.bitfield.vector = (i == 0) ? CLOCK_INT : 0x20 + i; // (the others are where the pic would send them)
+		idt_enable_kernel_mode(route.lower.bitfield.vector);
 		write_ioapic(0x11+(irq_redirect[i]*2), route.dest.upper);
 		write_ioapic(0x10+(irq_redirect[i]*2), route.lower.whole);
 	}
