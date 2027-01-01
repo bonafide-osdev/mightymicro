@@ -100,6 +100,42 @@ static queue_t irq_queue[IRQS]; // what's waiting for each one
 static bool irq_missed[IRQS]; // there's been one, when nothing was
 static bool irq_wanted[IRQS]; // something has waited for it before
 
+// A wire that devices share can be one that never goes quiet: something's asking that hasn't got a driver. Whatever waits
+// for one of the others would turn it on again each time, and the computer wouldn't get anything else done. So it can only
+// happen so many times before the next tick, and fewer if it's the same in that one
+#define STORM_MOST 200 // (a USB 2 controller can have 80)
+#define STORM_LEAST 100
+static u32 irq_seen[WIRED_IRQS]; // since the last tick
+static u32 irq_most[WIRED_IRQS]; // (0: STORM_MOST)
+
+static bool irq_storm(u8 irq){
+	return irq_is_level(irq) && irq_seen[irq] >= (irq_most[irq] ? irq_most[irq] : STORM_MOST);
+}
+
+void irq_tick(void){
+	static bool said[WIRED_IRQS];
+	u8 say = 0;
+	lock_queues();
+	for(u8 irq = 1; irq < WIRED_IRQS; irq++){
+		if(irq_storm(irq)){
+			const u32 less = (irq_most[irq] ? irq_most[irq] : STORM_MOST) / 2;
+			irq_most[irq] = (less > STORM_LEAST) ? less : STORM_LEAST;
+			if(irq_queue[irq].heap != NULL){
+				int_on(irq); // (or else it's when something waits for it)
+			}
+			if(irq_most[irq] == STORM_LEAST && !said[irq]){
+				said[irq] = true;
+				say = irq;
+			}
+		}else{
+			irq_most[irq] = 0;
+		}
+		irq_seen[irq] = 0;
+	}
+	unlock_queues();
+	if(say != 0) debug_printf("IRQ %u doesn't stop, so it has to wait for the clock\n", (unsigned)say);
+}
+
 bool set_kernel_irq(u8 irq, kernel_irq_handler handler){
 	if(irq >= IRQS) return false;
 	irq_handlers[irq] = handler;
@@ -109,7 +145,7 @@ bool set_kernel_irq(u8 irq, kernel_irq_handler handler){
 bool wait_irq(pointer irq){
 	if(irq == 0 || irq >= IRQS) return false; // (0's the kernel's)
 	lock_queues();
-	bool on = int_on(irq);
+	bool on = irq_storm(irq) || int_on(irq); // (irq_tick does that)
 	irq_wanted[irq] = true;
 	if(!on || irq_missed[irq]){
 		irq_missed[irq] = false;
@@ -133,6 +169,7 @@ static void irq_handler(u8 irq){
 	if(irq_handlers[irq] == NULL){
 		lock_queues();
 		thread_t *t = pick_thread(&irq_queue[irq]);
+		if(irq < WIRED_IRQS) irq_seen[irq]++;
 		bool missed = (t == NULL), wanted = irq_wanted[irq] || irq_missed[irq]; // (say so once)
 		if(missed || irq_is_level(irq)){
 			// It's off until something waits for it again, as a device can keep
