@@ -45,6 +45,7 @@ bool pic_enable_irq(u8 irq);
 void pic_reset(void);
 /* apic stuff */
 
+#define CLOCK_INT 0xe0 // IRQ 0, when there's an ioapic. The highest waiting is first, and devices can't keep the clock waiting
 // (initldr chose these)
 #define APIC_TIMER_INT 0xf0 // the interrupt that its timer causes
 #define APIC_LINT0_INT 0xf1 // the pic, which may have wanted one before it was turned off
