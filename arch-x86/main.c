@@ -24,10 +24,14 @@ static cpu_t *cpu_list[MAX_CPUS];
 static void __attribute__((section("init"))) find_cpus(void){
 	system.cpu = cpu_list;
 	system.cpu_c = 1;
+	bool only_one = false; // (the boot menu can ask for that, with a module called this)
+	for(size_t i = 0; i < mb_info->modc; i++){
+		only_one = only_one || strcmp(mb_info->mods[i].name, "one-processor") == 0;
+	}
 	for(size_t i = 0; i < mb_info->cpuc; i++){
 		size_t id = 0;
 		if(!mb_info->cpus[i].boot){
-			if(system.cpu_c >= MAX_CPUS) continue;
+			if(only_one || system.cpu_c >= MAX_CPUS) continue;
 			id = system.cpu_c++;
 		}
 		cpus[id].id = id;
