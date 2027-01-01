@@ -47,6 +47,7 @@ static void load_gdt(u32 id){
 static void __attribute__((noreturn)) smp_run(u32 id){
 	tss_init();
 	init_ap_idt();
+	apic_use_pic(false);
 	fpu_init_cpu();
 	paging_init_cpu();
 	atomic_write(&online[id], 1);

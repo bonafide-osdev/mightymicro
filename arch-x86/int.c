@@ -47,6 +47,13 @@ bool irq_is_level(u8 irq){
 	return irq < 16 && (level_irqs & (1 << irq)) != 0;
 }
 
+// The BIOS says which of the pic's IRQs each PCI device's wire goes to. They can be somewhere else on the ioapic, and only
+// ACPI's programs say where: on real computers, the pins that have the same numbers can look like they're always asking.
+// So these still come from the pic, and it has all of them if there isn't an ioapic
+static bool from_pic(u8 irq){
+	return !isapic || irq_is_level(irq);
+}
+
 bool __attribute__((section("init"))) arch_int_init(void){
 	if(!idt_init()){
 		return false;
@@ -55,7 +62,7 @@ bool __attribute__((section("init"))) arch_int_init(void){
 	// now we need to determine whether we have apic or just a regular pic
 	if(mb_info->apic){
 		// using apic (and ioapic)
-		pic_disable(); // (the IRQs go to the ioapic)
+		pic_init_shared();
 		isapic = true;
 	}else{ // have to use the good old pic
 		pic_init(); // this starts the pit too
@@ -85,12 +92,12 @@ void eoi(void){
 // (one that's a message doesn't have a wire to turn off, but the device only sends each one once)
 bool int_on(u8 irq){
 	if(irq >= WIRED_IRQS) return isapic;
-	return (isapic) ? ioapic_enable_irq(irq) : pic_enable_irq(irq);
+	return from_pic(irq) ? pic_enable_irq(irq) : ioapic_enable_irq(irq);
 }
 
 bool int_off(u8 irq){
 	if(irq >= WIRED_IRQS) return isapic;
-	return (isapic) ? ioapic_disable_irq(irq) : pic_disable_irq(irq);
+	return from_pic(irq) ? pic_disable_irq(irq) : ioapic_disable_irq(irq);
 }
 
 #define IRQS (WIRED_IRQS + MESSAGE_IRQS)
@@ -186,7 +193,11 @@ static void irq_handler(u8 irq){
 		// two codes, for one)
 		if(!wanted) debug_printf("Got IRQ %i, which nothing has waited for\n", irq);
 	}
-	eoi(); // (before the handler, as that can switch threads)
+	if(irq < WIRED_IRQS && from_pic(irq)){ // (before the handler, as that can switch threads)
+		pic_reset();
+	}else{
+		eoi();
+	}
 	if(irq_handlers[irq] != NULL){
 		irq_handlers[irq](irq);
 	}
@@ -209,6 +220,13 @@ void program_fault(arch_stack_t *stack){
 static void handle_interrupt(arch_stack_t *stack) {
 	if(stack->interrupt >= 0x20 && stack->interrupt < 0x20 + WIRED_IRQS){
 		irq_handler(stack->interrupt - 0x20);
+		return;
+	}
+	if(stack->interrupt >= PIC_INT && stack->interrupt < PIC_INT + WIRED_IRQS){
+		const u8 irq = stack->interrupt - PIC_INT;
+		if(!pic_spurious(irq)){
+			irq_handler(irq);
+		}
 		return;
 	}
 	if(stack->interrupt >= MESSAGE_INT && stack->interrupt < MESSAGE_INT + MESSAGE_IRQS){

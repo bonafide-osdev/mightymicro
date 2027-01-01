@@ -59,10 +59,38 @@ bool __attribute__((section("init"))) pic_init(void) {
 	return true; // we should be checking, but ive never known it to fail
 }
 
-// Turn all its irqs off
-void pic_disable(void){
+// Only for what the ioapic doesn't have (see int.c), and only once something wants it
+void __attribute__((section("init"))) pic_init_shared(void){
+	outportb(0x20, 0x11);
+	outportb(0xA0, 0x11);
+	outportb(0x21, PIC_INT);
+	outportb(0xA1, PIC_INT + 8);
+	outportb(0x21, 0x04);
+	outportb(0xA1, 0x02);
+	outportb(0x21, 0x01);
+	outportb(0xA1, 0x01);
+	for(int i = 0; i < 16; i++){
+		idt_enable_kernel_mode(PIC_INT + i);
+	}
 	outportb(0x21, 0xFF);
 	outportb(0xA1, 0xFF);
+	pic_unmask_irq(2); // (the second one)
+}
+
+// If one goes away before the processor asks which it was, it's said to be the last
+bool pic_spurious(u8 irq){
+	if(irq != 7 && irq != 15){
+		return false;
+	}
+	const u16 port = (irq == 7) ? 0x20 : 0xA0;
+	outportb(port, 0x0B); // (read which are being dealt with)
+	if(inportb(port) & 0x80){
+		return false;
+	}
+	if(irq == 15){
+		outportb(0x20, 0x20); // (the first one doesn't know)
+	}
+	return true;
 }
 
 bool pic_enable_irq(u8 irq){
