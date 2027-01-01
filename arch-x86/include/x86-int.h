@@ -10,6 +10,7 @@ void program_fault(arch_stack_t *stack); // end the program that did something w
 
 #define SYSCALL_INT 0x40 // the interrupts from here on are system calls
 #define SYSCALLS 64
+#define PIC_INT 0x30 // the pic's IRQs, when it's only used for some
 #define MESSAGE_INT 0x90 // and these are the IRQs that don't have a wire
 
 // Say that an interrupt has been dealt with
@@ -39,7 +40,8 @@ void init_ap_idt(void); // just loads the already created idt (AP's run this!!)
 /* pic stuff */
 bool pic_init(void);
 bool pit_init(void); // the timer (IRQ 0), 100 times a second
-void pic_disable(void);
+void pic_init_shared(void); // use it with the ioapic
+bool pic_spurious(u8 irq); // there wasn't really one. (It's been told, if it has to be)
 bool pic_disable_irq(u8 irq);
 bool pic_enable_irq(u8 irq);
 void pic_reset(void);
@@ -48,7 +50,7 @@ void pic_reset(void);
 #define CLOCK_INT 0xe0 // IRQ 0, when there's an ioapic. The highest waiting is first, and devices can't keep the clock waiting
 // (initldr chose these)
 #define APIC_TIMER_INT 0xf0 // the interrupt that its timer causes
-#define APIC_LINT0_INT 0xf1 // the pic, which may have wanted one before it was turned off
+#define APIC_LINT0_INT 0xf1 // the pic, until apic_use_pic
 #define APIC_LINT1_INT 0xf2
 #define APIC_ERROR_INT 0xf3
 #define APIC_SPURIOUS_INT 0xff // there was one, but it's gone
@@ -83,6 +85,7 @@ void pic_reset(void);
 
 bool apic_init(void);
 void apic_eoi(void);
+void apic_use_pic(bool use); // does this processor get the pic's interrupts ? (Only one can)
 u32 apic_cpu_id(void);
 bool send_ipi(u8 id, u8 mode, u8 vector);
 /* io apic */

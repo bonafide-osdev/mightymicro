@@ -27,6 +27,13 @@ void apic_eoi(void){
 	apic_write(APIC_EOI, 0);
 }
 
+#define LINT_PIC 0x700 // (the pic says which interrupt it is)
+#define LINT_OFF 0x10000
+
+void apic_use_pic(bool use){
+	apic_write(APIC_LINT0, use ? LINT_PIC : LINT_OFF);
+}
+
 bool send_ipi(u8 id, u8 mode, u8 vector){
 	size_t i;
 	if(apic_read(APIC_ICR1) & 0x1000){
@@ -67,6 +74,7 @@ bool __attribute__((section("init"))) apic_init(void){
 		if(system.arch.ioapic_addr == 0) return false;
 	}
 	if(ioapic_enable()){
+		apic_use_pic(true);
 		pit_init();
 	}
 	return true;
