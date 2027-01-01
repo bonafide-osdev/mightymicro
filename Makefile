@@ -7,7 +7,7 @@
 # (BITS=64 makes that a 64-bit one, to test what isn't for a machine with)
 # GPREFIX is the prefix of the compiler for that machine
 ARCH ?= linux
-C_CODE = main.c system.c \
+C_CODE = main.c system.c random/main.c \
 	cap/main.c \
 	ip/ipc.c ip/ipmm.c ip/main.c \
 	mm/main.c mm/user.c mm/virt.c \
@@ -23,11 +23,12 @@ ifeq ($(ARCH),linux)
 # ---- Linux ----
 C_CODE += arch-linux/main.c arch-linux/paging.c
 # Tests, each a program of its own
-TEST_CODE = mm/test.cc regions/test.cc task/test.cc
+TEST_CODE = mm/test.cc regions/test.cc task/test.cc random/test.cc
 MM_TEST_OBJS = mm/main.o mm/virt.o regions/main.o arch-linux/paging.o mm/test.o
 REGION_TEST_OBJS = mm/main.o mm/virt.o regions/main.o arch-linux/paging.o regions/test.o
 TASK_TEST_OBJS = task/queue.o task/test.o
-PROGRAMS = mm-linux mm-test region-test task-test
+RANDOM_TEST_OBJS = random/test.o # (main.c's in it)
+PROGRAMS = mm-linux mm-test region-test task-test random-test
 CLEAN = $(PROGRAMS) $(TEST_CODE:.cc=.o) $(TEST_CODE:.cc=.deps)
 
 all: $(PROGRAMS)
@@ -61,6 +62,10 @@ region-test: $(REGION_TEST_OBJS)
 task-test: $(TASK_TEST_OBJS)
 	@echo Linking $(@)...
 	$(Q)$(GPP) -m$(BITS) -no-pie -o $(@) $(TASK_TEST_OBJS) -lpthread
+
+random-test: $(RANDOM_TEST_OBJS)
+	@echo Linking $(@)...
+	$(Q)$(GPP) -m$(BITS) -no-pie -o $(@) $(RANDOM_TEST_OBJS) -lpthread
 
 else
 # ---- x86, AMD64 ----
