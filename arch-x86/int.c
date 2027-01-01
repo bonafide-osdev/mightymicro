@@ -106,6 +106,10 @@ static kernel_irq_handler irq_handlers[IRQS];
 static queue_t irq_queue[IRQS]; // what's waiting for each one
 static bool irq_missed[IRQS]; // there's been one, when nothing was
 static bool irq_wanted[IRQS]; // something has waited for it before
+// How many of the threads that the last one woke haven't waited again, for a wire that devices share. The device that
+// asked still is until its driver has dealt with it, so if the first driver to wait turned the wire on, they'd all only
+// be woken again. (If one takes too long, or has gone, the next tick turns it on)
+static u32 irq_busy[WIRED_IRQS];
 
 // A wire that devices share can be one that never goes quiet: something's asking that hasn't got a driver. Whatever waits
 // for one of the others would turn it on again each time, and the computer wouldn't get anything else done. So it can only
@@ -136,7 +140,11 @@ void irq_tick(void){
 			}
 		}else{
 			irq_most[irq] = 0;
+			if(irq_busy[irq] != 0 && irq_queue[irq].heap != NULL){
+				int_on(irq);
+			}
 		}
+		irq_busy[irq] = 0;
 		irq_seen[irq] = 0;
 	}
 	unlock_queues();
@@ -152,7 +160,9 @@ bool set_kernel_irq(u8 irq, kernel_irq_handler handler){
 bool wait_irq(pointer irq){
 	if(irq == 0 || irq >= IRQS) return false; // (0's the kernel's)
 	lock_queues();
-	bool on = irq_storm(irq) || int_on(irq); // (irq_tick does that)
+	if(irq < WIRED_IRQS && irq_busy[irq] != 0) irq_busy[irq]--;
+	const bool later = irq < WIRED_IRQS && (irq_busy[irq] != 0 || irq_storm(irq)); // (irq_tick turns it on)
+	bool on = later || int_on(irq);
 	irq_wanted[irq] = true;
 	if(!on || irq_missed[irq]){
 		irq_missed[irq] = false;
@@ -185,9 +195,12 @@ static void irq_handler(u8 irq){
 			irq_missed[irq] = missed;
 			int_off(irq);
 		}
+		u32 woken = 0;
 		for(; t != NULL; t = pick_thread(&irq_queue[irq])){
 			reschedule_thread_with_priority(t, finished_yesterday);
+			woken++;
 		}
+		if(irq_is_level(irq)) irq_busy[irq] = woken;
 		unlock_queues();
 		// (A driver that's busy with the last one will ask again: a keyboard's arrow keys send
 		// two codes, for one)
