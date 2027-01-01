@@ -117,6 +117,8 @@ pointer syscall_do(pointer id, pointer a, pointer b, pointer c, pointer d, point
 			return allowed(right_hardware) && check_addr(b, sizeof(struct irq_msg)) && irq_message(a, (struct irq_msg *)b);
 		case 43: // process_allow ( cap , rights )
 			return process_allow(cap, b);
+		case 44: // random_bytes ( to , size )
+			return b <= RANDOM_MAX && check_addr(a, b) && random_bytes((u8 *)a, b);
 		default:
 			debug_printf("DIDNT understand system call %lu\n", id);
 			return false;

@@ -59,6 +59,7 @@ bool __attribute__((section("init"))) arch_int_init(void){
 		return false;
 	}
 	find_level_irqs();
+	cpuid_random_init();
 	// now we need to determine whether we have apic or just a regular pic
 	if(mb_info->apic){
 		// using apic (and ioapic)
@@ -184,6 +185,7 @@ bool irq_message(pointer irq, struct irq_msg *message){
 
 static void irq_handler(u8 irq){
 	if(irq_handlers[irq] == NULL){
+		cpuid_random_event(irq);
 		lock_queues();
 		thread_t *t = pick_thread(&irq_queue[irq]);
 		if(irq < WIRED_IRQS) irq_seen[irq]++;
@@ -252,6 +254,7 @@ static void handle_interrupt(arch_stack_t *stack) {
 	}
 	switch(stack->interrupt){
 		case CLOCK_INT:
+			cpuid_random_tick();
 			irq_handler(0);
 			return;
 		case 0x2:
